@@ -1,0 +1,9 @@
+export { default as MarketingOverview } from './MarketingOverview';
+export { default as MarketingCoupons } from './MarketingCoupons';
+export { default as MarketingFlashSales } from './MarketingFlashSales';
+export { default as MarketingBundles } from './MarketingBundles';
+export { default as MarketingFeatured } from './MarketingFeatured';
+export { default as MarketingSeasonal } from './MarketingSeasonal';
+export { default as MarketingCustomerCampaigns } from './MarketingCustomerCampaigns';
+export { default as MarketingAnalytics } from './MarketingAnalytics';
+export { default as CreateCampaignModal } from './CreateCampaignModal';

@@ -8,25 +8,45 @@ import CustomerLogin from './pages/customer/CustomerLogin';
 import CustomerRegister from './pages/customer/CustomerRegister';
 import AdminLogin from './pages/admin/AdminLogin';
 
-function Home() {
+// Farmer Portal Components
+import FarmerLayout from './pages/supply/farmer/FarmerLayout';
+
+function MainApp() {
   const { user, logout } = useContext(AuthContext);
 
-  if (!user) {
-    return <Navigate to="/customer/login" replace />;
+  const mockUser = {
+    firstName: 'Janaka',
+    lastName: 'Perera',
+    email: 'farmer@pola.lk',
+    role: 'Farmer'
+  };
+
+  // Use real user if logged in, otherwise fallback to mock user
+  const currentUser = user || mockUser;
+  
+  // FIX 1: Use currentUser instead of user to prevent null reference crashes
+  const userRole = currentUser.role?.roleName || currentUser.role;
+
+  if (userRole === 'Farmer') {
+    // FIX 2 & 3: FarmerLayout natively manages its own tabs, state, and rendering. 
+    // We just need to mount it and pass the logout handler.
+    return <FarmerLayout onLogout={logout} />;
   }
 
+  // Default fallback view for non-Farmer roles logged in at root
   return (
     <div className="min-h-screen bg-gray-50 p-8">
-      <div className="max-w-2xl mx-auto bg-white p-6 rounded-xl shadow-md space-y-4">
+      <div className="max-w-2xl mx-auto bg-white p-6 rounded-xl shadow-md space-y-4 border border-gray-200">
         <h1 className="text-2xl font-bold text-emerald-800">
           Welcome to Pola
         </h1>
         <div className="p-4 bg-emerald-50 rounded-lg text-emerald-900 border border-emerald-200">
           <p className="font-semibold">Logged in user details:</p>
           <ul className="text-sm mt-2 space-y-1">
-            <li><strong>Name:</strong> {user.firstName} {user.lastName}</li>
-            <li><strong>Role:</strong> {user.role?.roleName || user.role}</li>
-            <li><strong>Email:</strong> {user.email}</li>
+            {/* FIX 4: Use currentUser instead of user to prevent crashing on logout */}
+            <li><strong>Name:</strong> {currentUser.firstName} {currentUser.lastName}</li>
+            <li><strong>Role:</strong> {userRole}</li>
+            <li><strong>Email:</strong> {currentUser.email}</li>
           </ul>
         </div>
         <button
@@ -45,7 +65,7 @@ export default function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<MainApp />} />
           <Route path="/supply/login" element={<SupplyLogin />} />
           <Route path="/supply/register" element={<SupplyRegister />} />
           <Route path="/customer/login" element={<CustomerLogin />} />
