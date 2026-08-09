@@ -1,0 +1,75 @@
+// Mirrors backend/models/{User,Customer,Farmer,DeliveryPartner,Admin}.js field names,
+// so swapping this for a real `/admin/users` API response later is a drop-in change.
+
+export const adminUsers = [
+  {
+    userId: 'u-1001', role: 'Customer', firstName: 'Nadeesha', lastName: 'Silva',
+    email: 'nadeesha.silva@gmail.com', mobileNumber: '077 234 5678',
+    status: 'Active', emailVerified: true, lastLogin: '2026-08-07 09:12 AM',
+    address: { city: 'Colombo', country: 'Sri Lanka' },
+    roleData: { loyaltyPoints: 1450, preferredLanguage: 'English' },
+  },
+  {
+    userId: 'u-1002', role: 'Customer', firstName: 'Kasun', lastName: 'Rathnayake',
+    email: 'kasun.r@outlook.com', mobileNumber: '071 555 2210',
+    status: 'Active', emailVerified: true, lastLogin: '2026-08-06 06:40 PM',
+    address: { city: 'Kandy', country: 'Sri Lanka' },
+    roleData: { loyaltyPoints: 320, preferredLanguage: 'Sinhala' },
+  },
+  {
+    userId: 'u-1003', role: 'Customer', firstName: 'Fathima', lastName: 'Rizvi',
+    email: 'fathima.rizvi@gmail.com', mobileNumber: '076 890 1123',
+    status: 'Suspended', emailVerified: true, lastLogin: '2026-07-20 11:05 AM',
+    address: { city: 'Galle', country: 'Sri Lanka' },
+    roleData: { loyaltyPoints: 90, preferredLanguage: 'English' },
+  },
+  {
+    userId: 'u-2001', role: 'Farmer', firstName: 'Janaka', lastName: 'Perera',
+    email: 'farmer@pola.lk', mobileNumber: '070 123 4567',
+    status: 'Active', emailVerified: true, lastLogin: '2026-08-07 07:30 AM',
+    address: { city: 'Dambulla', country: 'Sri Lanka' },
+    roleData: { farmName: 'Perera Organic Farm', verificationStatus: 'Approved', totalSales: 842000, averageRating: 4.9, farmingType: 'Organic' },
+  },
+  {
+    userId: 'u-2002', role: 'Farmer', firstName: 'Ruwan', lastName: 'Bandara',
+    email: 'ruwan.bandara@gmail.com', mobileNumber: '077 908 4432',
+    status: 'Pending', emailVerified: true, lastLogin: '2026-08-05 03:15 PM',
+    address: { city: 'Anuradhapura', country: 'Sri Lanka' },
+    roleData: { farmName: 'Bandara Paddy Fields', verificationStatus: 'Pending', totalSales: 0, averageRating: 0, farmingType: 'Conventional' },
+  },
+  {
+    userId: 'u-2003', role: 'Farmer', firstName: 'Nimal', lastName: 'Ekanayake',
+    email: 'nimal.eka@gmail.com', mobileNumber: '075 332 8890',
+    status: 'Pending', emailVerified: false, lastLogin: '2026-08-04 09:00 AM',
+    address: { city: 'Matale', country: 'Sri Lanka' },
+    roleData: { farmName: 'Ekanayake Vegetable Farm', verificationStatus: 'Rejected', totalSales: 0, averageRating: 0, farmingType: 'Organic' },
+  },
+  {
+    userId: 'u-3001', role: 'DeliveryPartner', firstName: 'Sampath', lastName: 'Fernando',
+    email: 'sampath.f@gmail.com', mobileNumber: '072 445 6690',
+    status: 'Active', emailVerified: true, lastLogin: '2026-08-07 08:50 AM',
+    address: { city: 'Kurunegala', country: 'Sri Lanka' },
+    roleData: { vehicleType: 'Truck', availabilityStatus: 'On_Delivery', averageRating: 4.7 },
+  },
+  {
+    userId: 'u-3002', role: 'DeliveryPartner', firstName: 'Chamara', lastName: 'Gunasekara',
+    email: 'chamara.g@gmail.com', mobileNumber: '078 221 9954',
+    status: 'Active', emailVerified: true, lastLogin: '2026-08-06 05:20 PM',
+    address: { city: 'Negombo', country: 'Sri Lanka' },
+    roleData: { vehicleType: 'Van', availabilityStatus: 'Available', averageRating: 4.5 },
+  },
+  {
+    userId: 'u-4001', role: 'Admin', firstName: 'Dilani', lastName: 'Fernando',
+    email: 'admin@pola.lk', mobileNumber: '011 234 5566',
+    status: 'Active', emailVerified: true, lastLogin: '2026-08-08 08:00 AM',
+    address: { city: 'Colombo', country: 'Sri Lanka' },
+    roleData: { department: 'Operations', permissions: ['users:manage', 'verification:manage', 'marketplace:manage'] },
+  },
+  {
+    userId: 'u-4002', role: 'Admin', firstName: 'Suresh', lastName: 'Jayawardena',
+    email: 'suresh.j@pola.lk', mobileNumber: '011 998 2231',
+    status: 'Active', emailVerified: true, lastLogin: '2026-08-07 04:45 PM',
+    address: { city: 'Colombo', country: 'Sri Lanka' },
+    roleData: { department: 'Support', permissions: ['orders:manage'] },
+  },
+];
