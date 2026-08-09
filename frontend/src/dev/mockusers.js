@@ -21,3 +21,11 @@ export const mockAdmin = {
   email: 'admin@pola.lk',
   role: 'Admin',
 };
+
+export const mockDeliveryPartner = {
+  userId: 'mock-delivery-1',
+  firstName: 'Kasun',
+  lastName: 'Rathnayake',
+  email: 'delivery@pola.lk',
+  role: 'DeliveryPartner',
+};

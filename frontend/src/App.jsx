@@ -10,6 +10,7 @@ import ForgotPassword from './pages/customer/ForgotPassword';
 import ResetPassword from './pages/customer/ResetPassword';
 import AdminLogin from './pages/admin/AdminLogin';
 import AdminLayout from './pages/admin/AdminLayout';
+import DeliveryLayout from './pages/delivery/DeliveryLayout';
 
 // Farmer Portal
 import FarmerLayout from './pages/supply/farmer/FarmerLayout';
@@ -54,6 +55,9 @@ function MainApp() {
 
   if (userRole === 'Admin') {
   return <AdminLayout onLogout={logout} />;
+}
+if (userRole === 'DeliveryPartner') {
+  return <DeliveryLayout onLogout={logout} />;
 }
 
   // Fallback for roles without a dedicated layout yet (DeliveryPartner, Admin, etc.)

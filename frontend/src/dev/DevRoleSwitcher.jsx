@@ -2,7 +2,7 @@
 import { useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { mockFarmer, mockCustomer, mockAdmin } from './mockusers';
+import { mockFarmer, mockCustomer, mockAdmin, mockDeliveryPartner } from './mockusers';
 
 export default function DevRoleSwitcher() {
   const { user, loginState, logout } = useContext(AuthContext);
@@ -33,6 +33,9 @@ export default function DevRoleSwitcher() {
         </button>
         <button onClick={handleLogout} className="px-2 py-1 rounded bg-gray-200 text-gray-700">
           Logout
+        </button>
+        <button onClick={() => loginAs(mockDeliveryPartner)} className="px-2 py-1 rounded bg-orange-600 text-white">
+          Delivery
         </button>
       </div>
       {user && (
