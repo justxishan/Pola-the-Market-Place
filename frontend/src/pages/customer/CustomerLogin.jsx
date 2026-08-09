@@ -48,7 +48,12 @@ export default function CustomerLogin() {
             label="Password" type="password" name="password" required
             value={formData.password} onChange={handleChange} placeholder="••••••••"
           />
-          <Button type="submit" loading={loading} className="mt-4">
+          <div className="text-right">
+            <Link to="/customer/forgot-password" className="text-[11px] font-semibold text-emerald-600 hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+          <Button type="submit" loading={loading} className="mt-1">
             Log In as Customer
           </Button>
         </form>

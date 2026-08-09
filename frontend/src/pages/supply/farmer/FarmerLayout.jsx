@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { 
   LayoutDashboard, 
   ShoppingBag, 
@@ -21,6 +21,8 @@ import {
   X 
 } from 'lucide-react';
 
+import { AuthContext } from '../../../context/AuthContext';
+import CompleteFarmerProfile from './CompleteFarmerProfile';
 
 // Sub-pages
 import DashboardHome from './pages/DashboardHome';
@@ -36,8 +38,22 @@ import SettingsView from './pages/SettingsView';
 import HelpSupportView from './pages/HelpSupportView';
 
 export default function FarmerLayout({ onLogout }) {
+  const { user } = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // profileComplete is only ever explicitly false for farmers who just went
+  // through the light registration flow. Accounts predating this change (or
+  // any user object missing the field) are treated as complete, so nobody
+  // already using the app gets unexpectedly locked out.
+  const [profileComplete, setProfileComplete] = useState(user?.profileComplete !== false);
+
+  if (!profileComplete) {
+    return <CompleteFarmerProfile onComplete={() => setProfileComplete(true)} />;
+  }
+
+  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Farmer';
+  const initials = displayName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() || 'F';
 
   const navigationItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -140,7 +156,7 @@ export default function FarmerLayout({ onLogout }) {
         <div className="border-t border-emerald-900/60 pt-3 mt-4">
           <div className="px-3 py-1 mb-1">
             <p className="text-[10px] text-slate-400 uppercase tracking-wider">Logged in as</p>
-            <p className="text-sm font-semibold text-white truncate">Janaka Perera</p>
+            <p className="text-sm font-semibold text-white truncate">{displayName}</p>
           </div>
           <button
             onClick={onLogout}
@@ -172,7 +188,7 @@ export default function FarmerLayout({ onLogout }) {
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500"></span>
             </button>
             <div className="w-9 h-9 rounded-full bg-[#00875A] text-white flex items-center justify-center font-bold shadow-sm">
-              JP
+              {initials}
             </div>
           </div>
         </header>

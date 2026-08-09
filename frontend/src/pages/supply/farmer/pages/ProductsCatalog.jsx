@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import ProductKpis from '../components/products/ProductKpis';
 import ProductFilterBar from '../components/products/ProductFilterBar';
 import ProductTableView from '../components/products/ProductTableView';
@@ -7,16 +7,37 @@ import ProductFormModal from '../components/products/ProductFormModal';
 import ProductDetailModal from '../components/products/ProductDetailModal';
 import InventorySyncLedger from '../components/products/InventorySyncLedger';
 import { Plus, Sprout, Boxes } from 'lucide-react';
+import { fetchMyProducts, createProduct, fetchCategories } from '../../../../api/products';
+
+// Maps a backend Product doc to the flat shape this page's UI already expects
+const toUiShape = (p) => ({
+  id: p._id,
+  name: p.productName,
+  category: p.categoryId?.categoryName || '',
+  pricePerKg: p.unitPrice,
+  quantityKg: p.quantityAvailable,
+  harvestDate: p.harvestDate ? p.harvestDate.slice(0, 10) : '',
+  status: p.status === 'Active'
+    ? (p.quantityAvailable === 0 ? 'Out of Stock' : 'Available')
+    : p.status,
+  location: '', // not modeled on Product yet — see ERD note
+});
 
 export default function ProductsCatalog() {
   const [activeTab, setActiveTab] = useState('catalog');
   const [viewMode, setViewMode] = useState('table');
 
-  const [products, setProducts] = useState([
-    { id: '1', name: 'Samba Rice (Grain)', category: 'Grains & Paddy', pricePerKg: 240, quantityKg: 1500, harvestDate: '2026-07-28', status: 'Available', location: 'Polonnaruwa' },
-    { id: '2', name: 'Fresh Red Onions', category: 'Vegetables', pricePerKg: 320, quantityKg: 400, harvestDate: '2026-08-01', status: 'Available', location: 'Jaffna' },
-    { id: '3', name: 'Nuwara Eliya Carrots', category: 'Vegetables', pricePerKg: 280, quantityKg: 0, harvestDate: '2026-07-20', status: 'Out of Stock', location: 'Nuwara Eliya' },
-  ]);
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
+
+  useEffect(() => {
+    fetchCategories().then(setCategories).catch(() => setCategories([]));
+    fetchMyProducts()
+      .then((items) => setProducts(items.map(toUiShape)))
+      .catch((err) => setLoadError(err.response?.data?.message || 'Could not load your products'));
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -35,6 +56,40 @@ export default function ProductsCatalog() {
     });
   }, [products, searchQuery, selectedCategory, selectedStatus]);
 
+  const handleSaveProduct = (data) => {
+    setSaveError('');
+
+    if (editingProduct) {
+      // Editing an existing listing isn't wired to PUT /api/products/:id yet —
+      // update local state only for now (see plan step 3/5 notes).
+      setProducts(products.map(p => p.id === data.id ? data : p));
+      setIsFormOpen(false);
+      return;
+    }
+
+    const category = categories.find((c) => c.categoryName === data.category);
+    if (!category) {
+      setSaveError(`Category "${data.category}" not found — has backend/seedCategories.js been run?`);
+      return;
+    }
+
+    createProduct({
+      categoryId: category._id,
+      productName: data.name,
+      unitPrice: data.pricePerKg,
+      unit: 'kg',
+      quantityAvailable: data.quantityKg,
+      harvestDate: data.harvestDate,
+    })
+      .then((created) => {
+        setProducts([toUiShape(created), ...products]);
+        setIsFormOpen(false);
+      })
+      .catch((err) => {
+        setSaveError(err.response?.data?.message || 'Failed to save product');
+      });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -44,7 +99,7 @@ export default function ProductsCatalog() {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => { setEditingProduct(null); setIsFormOpen(true); }}
+            onClick={() => { setEditingProduct(null); setSaveError(''); setIsFormOpen(true); }}
             className="flex items-center gap-2 bg-[#00875A] hover:bg-[#006C48] text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-sm"
           >
             <Plus size={16} /> Add New Crop
@@ -67,6 +122,12 @@ export default function ProductsCatalog() {
         </div>
       </div>
 
+      {loadError && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium">
+          {loadError}
+        </div>
+      )}
+
       <ProductKpis products={products} />
 
       {activeTab === 'catalog' ? (
@@ -86,14 +147,14 @@ export default function ProductsCatalog() {
             <ProductTableView
               products={filteredProducts}
               onView={setSelectedProduct}
-              onEdit={(p) => { setEditingProduct(p); setIsFormOpen(true); }}
+              onEdit={(p) => { setEditingProduct(p); setSaveError(''); setIsFormOpen(true); }}
               onDelete={(id) => setProducts(products.filter(p => p.id !== id))}
             />
           ) : (
             <ProductGridView
               products={filteredProducts}
               onView={setSelectedProduct}
-              onEdit={(p) => { setEditingProduct(p); setIsFormOpen(true); }}
+              onEdit={(p) => { setEditingProduct(p); setSaveError(''); setIsFormOpen(true); }}
             />
           )}
         </>
@@ -102,18 +163,18 @@ export default function ProductsCatalog() {
       )}
 
       {isFormOpen && (
-        <ProductFormModal
-          initialData={editingProduct}
-          onClose={() => setIsFormOpen(false)}
-          onSave={(data) => {
-            if (editingProduct) {
-              setProducts(products.map(p => p.id === data.id ? data : p));
-            } else {
-              setProducts([data, ...products]);
-            }
-            setIsFormOpen(false);
-          }}
-        />
+        <div className="space-y-2">
+          {saveError && (
+            <div className="fixed top-4 right-4 z-[60] p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium shadow-lg max-w-sm">
+              {saveError}
+            </div>
+          )}
+          <ProductFormModal
+            initialData={editingProduct}
+            onClose={() => setIsFormOpen(false)}
+            onSave={handleSaveProduct}
+          />
+        </div>
       )}
 
       {selectedProduct && (

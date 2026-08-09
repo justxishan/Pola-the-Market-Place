@@ -6,6 +6,8 @@ import SupplyLogin from './pages/supply/SupplyLogin';
 import SupplyRegister from './pages/supply/SupplyRegister';
 import CustomerLogin from './pages/customer/CustomerLogin';
 import CustomerRegister from './pages/customer/CustomerRegister';
+import ForgotPassword from './pages/customer/ForgotPassword';
+import ResetPassword from './pages/customer/ResetPassword';
 import AdminLogin from './pages/admin/AdminLogin';
 import AdminLayout from './pages/admin/AdminLayout';
 
@@ -88,6 +90,8 @@ export default function App() {
           <Route path="/supply/register" element={<SupplyRegister />} />
           <Route path="/customer/login" element={<CustomerLogin />} />
           <Route path="/customer/register" element={<CustomerRegister />} />
+          <Route path="/customer/forgot-password" element={<ForgotPassword />} />
+          <Route path="/customer/reset-password" element={<ResetPassword />} />
           <Route path="/admin/login" element={<AdminLogin />} />
         </Routes>
         {import.meta.env.DEV && <DevRoleSwitcher />}

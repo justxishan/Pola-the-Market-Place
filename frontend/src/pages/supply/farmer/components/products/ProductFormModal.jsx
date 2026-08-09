@@ -84,9 +84,13 @@ export default function ProductFormModal({ initialData, onClose, onSave }) {
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-semibold text-slate-700"
               >
+                {/* NOTE: these values must exactly match categoryName in the
+                    seeded Category collection (see backend/seedCategories.js) —
+                    ProductsCatalog.jsx looks up the categoryId by this exact string. */}
                 <option value="Vegetables">Vegetables</option>
-                <option value="Grains & Paddy">Grains & Paddy</option>
                 <option value="Fruits">Fruits</option>
+                <option value="Grains">Grains</option>
+                <option value="Dairy">Dairy</option>
                 <option value="Spices">Spices</option>
               </select>
             </div>

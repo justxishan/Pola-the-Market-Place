@@ -1,10 +1,43 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Star, Leaf, BadgeCheck, MapPin, Minus, Plus } from 'lucide-react';
+import React, { useState, useContext } from 'react';
+import { ArrowLeft, Star, Leaf, BadgeCheck, MapPin, Minus, Plus, MessageCircle } from 'lucide-react';
 import { farms, formatLKR } from '../../../data/marketplaceMockData';
+import { CartContext } from '../../../context/CartContext';
+import WishlistButton from '../components/wishlist/WishlistButton';
+import ReviewList from '../components/reviews/ReviewList';
+import ReviewForm from '../components/reviews/ReviewForm';
 
-export default function ProductDetail({ product, onBack, onAdd }) {
+export default function ProductDetail({
+  product,
+  onBack,
+  onAdd,
+  isWishlisted = false,
+  onToggleWishlist = () => {},
+  reviews = [],
+  onAddReview = () => {},
+  customerName = 'You',
+  onMessageFarmer = () => {},
+  onOpenFarmerProfile = () => {},
+}) {
   const [qty, setQty] = useState(1);
+  const { orders } = useContext(CartContext);
+
+  if (!product) {
+    return (
+      <div className="text-center py-16 text-slate-400 text-sm">
+        No product selected.{' '}
+        <button onClick={onBack} className="text-emerald-700 font-semibold hover:underline">
+          Back to Marketplace
+        </button>
+      </div>
+    );
+  }
+
   const farm = farms.find((f) => f.id === product.farmId);
+  const productReviews = reviews.filter((r) => r.productId === product.id);
+  const alreadyReviewed = productReviews.some((r) => r.customerName === customerName);
+  const isEligibleToReview = orders.some(
+    (o) => o.status === 'delivered' && o.lines.some((l) => l.productId === product.id)
+  );
 
   return (
     <div className="space-y-6">
@@ -16,8 +49,14 @@ export default function ProductDetail({ product, onBack, onAdd }) {
       </button>
 
       <div className="grid md:grid-cols-2 gap-6">
-        <div className="bg-gradient-to-br from-emerald-50 to-slate-100 rounded-2xl border border-slate-200/80 flex items-center justify-center text-[9rem] h-72 md:h-full">
+        <div className="relative bg-gradient-to-br from-emerald-50 to-slate-100 rounded-2xl border border-slate-200/80 flex items-center justify-center text-[9rem] h-72 md:h-full">
           {product.emoji}
+          <WishlistButton
+            active={isWishlisted}
+            onToggle={onToggleWishlist}
+            size={16}
+            className="absolute top-3 right-3 w-9 h-9"
+          />
         </div>
 
         <div className="space-y-4">
@@ -32,6 +71,7 @@ export default function ProductDetail({ product, onBack, onAdd }) {
               <Star size={14} className="text-amber-400 fill-amber-400" />
               <span className="font-semibold text-slate-700">{product.rating}</span>
               <span>· {product.stock} {product.unit} in stock</span>
+              {productReviews.length > 0 && <span>· {productReviews.length} review{productReviews.length > 1 ? 's' : ''}</span>}
             </div>
           </div>
 
@@ -42,21 +82,30 @@ export default function ProductDetail({ product, onBack, onAdd }) {
 
           {/* Farm Card */}
           <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-4 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#00875A] text-white flex items-center justify-center font-bold shadow-sm shrink-0">
+            <button
+              onClick={() => onOpenFarmerProfile(farm?.id)}
+              className="w-11 h-11 rounded-xl bg-[#00875A] text-white flex items-center justify-center font-bold shadow-sm shrink-0"
+            >
               {farm?.name?.[0] ?? 'P'}
-            </div>
-            <div className="flex-1 min-w-0">
+            </button>
+            <button onClick={() => onOpenFarmerProfile(farm?.id)} className="flex-1 min-w-0 text-left">
               <div className="flex items-center gap-1.5">
-                <p className="text-sm font-bold text-slate-800 truncate">{farm?.name}</p>
+                <p className="text-sm font-bold text-slate-800 truncate hover:text-emerald-700 hover:underline">{farm?.name}</p>
                 {farm?.verified && <BadgeCheck size={14} className="text-emerald-600 shrink-0" />}
               </div>
               <p className="text-xs text-slate-500 flex items-center gap-1">
                 <MapPin size={11} /> {farm?.location} · {farm?.rating} ★ ({farm?.reviews} reviews)
               </p>
-            </div>
+            </button>
+            <button
+              onClick={() => onMessageFarmer(farm?.id)}
+              className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl transition shrink-0"
+            >
+              <MessageCircle size={13} /> <span className="hidden sm:inline">Message</span>
+            </button>
           </div>
 
-          {/* Quantity + Add to cart */}
+          {/* Quantity + Add to cart + Wishlist */}
           <div className="flex items-center gap-3 pt-2">
             <div className="flex items-center gap-3 bg-slate-100 rounded-xl px-3 py-2">
               <button
@@ -79,8 +128,26 @@ export default function ProductDetail({ product, onBack, onAdd }) {
             >
               Add {qty} to Cart · {formatLKR(product.price * qty)}
             </button>
+            <WishlistButton
+              active={isWishlisted}
+              onToggle={onToggleWishlist}
+              size={18}
+              className="w-12 h-12 border border-slate-200 shrink-0"
+            />
           </div>
         </div>
+      </div>
+
+      {/* Reviews */}
+      <div className="pt-4 border-t border-slate-200/80 space-y-4 max-w-2xl">
+        <h2 className="text-lg font-black text-slate-900">Reviews</h2>
+        <ReviewList reviews={productReviews} />
+        {isEligibleToReview && !alreadyReviewed && (
+          <ReviewForm onSubmit={(data) => onAddReview(product.id, data)} />
+        )}
+        {alreadyReviewed && (
+          <p className="text-xs text-slate-400 font-medium">You've already reviewed this product.</p>
+        )}
       </div>
     </div>
   );

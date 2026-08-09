@@ -1,0 +1,13 @@
+const express = require('express');
+const router = express.Router();
+const ctrl = require('../controllers/orderController');
+const { protect, authorize } = require('../middlewares/authMiddleware');
+const validateRequest = require('../middlewares/validateRequest');
+const { placeOrderSchema } = require('../validators/orderValidator');
+
+// NOTE: '/mine' must be registered before '/:id' or Express will treat "mine" as an id
+router.post('/', protect, authorize('Customer'), validateRequest(placeOrderSchema), ctrl.placeOrder);
+router.get('/mine', protect, authorize('Customer'), ctrl.getMyOrders);
+router.get('/:id', protect, authorize('Customer'), ctrl.getOrderById);
+
+module.exports = router;

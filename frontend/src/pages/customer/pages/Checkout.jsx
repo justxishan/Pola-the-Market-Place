@@ -1,27 +1,53 @@
-import React, { useContext, useState, useMemo } from 'react';
-import { ArrowLeft, MapPin, Wallet, Banknote, CheckCircle2 } from 'lucide-react';
+import React, { useContext, useState } from 'react';
+import { ArrowLeft, MapPin, Wallet, Banknote, CheckCircle2, Plus, Star } from 'lucide-react';
 import { CartContext } from '../../../context/CartContext';
 import { farms, formatLKR, deliveryFee } from '../../../data/marketplaceMockData';
 
 const zones = Array.from(new Set(farms.flatMap((f) => f.deliveryZones)));
 
-export default function Checkout({ onBack, onPlaced }) {
+// Frontend uses lowercase ids for the payment picker; backend enum is PascalCase.
+const PAYMENT_METHOD_MAP = { cod: 'COD', card: 'Card' };
+
+export default function Checkout({ addresses, onManageAddresses, onBack, onPlaced }) {
   const { cartLines, subtotal, total, placeOrder } = useContext(CartContext);
-  const [address, setAddress] = useState('');
+  const defaultAddress = addresses.find((a) => a.isDefault) || addresses[0] || null;
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultAddress?.addressId || '');
   const [deliveryZone, setDeliveryZone] = useState(zones[0] || '');
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [placing, setPlacing] = useState(false);
+  const [placeError, setPlaceError] = useState('');
 
-  const canPlace = address.trim().length > 3 && cartLines.length > 0;
+  const selectedAddress = addresses.find((a) => a.addressId === selectedAddressId) || null;
+  const canPlace = !!selectedAddress && cartLines.length > 0;
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (!canPlace) return;
     setPlacing(true);
-    setTimeout(() => {
-      const order = placeOrder({ address, deliveryZone, paymentMethod });
-      setPlacing(false);
+    setPlaceError('');
+
+    // Backend expects the address as a structured object (see Order model),
+    // not a formatted string — send the same fields it's already storing.
+    const deliveryAddress = {
+      receiverName: selectedAddress.receiverName,
+      street: selectedAddress.street,
+      city: selectedAddress.city,
+      district: selectedAddress.district,
+      province: selectedAddress.province,
+      postalCode: selectedAddress.postalCode,
+    };
+
+    try {
+      const order = await placeOrder({
+        deliveryAddress,
+        paymentMethod: PAYMENT_METHOD_MAP[paymentMethod] || 'COD',
+        notes: deliveryZone ? `Delivery zone: ${deliveryZone}` : undefined,
+      });
       onPlaced(order);
-    }, 600);
+    } catch (err) {
+      setPlaceError(err.response?.data?.message || 'Could not place order. Please try again.');
+    } finally {
+      setPlacing(false);
+    }
   };
 
   return (
@@ -39,16 +65,58 @@ export default function Checkout({ onBack, onPlaced }) {
         <div className="md:col-span-2 space-y-5">
           {/* Delivery Address */}
           <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-5 space-y-3">
-            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-              <MapPin size={16} className="text-emerald-600" /> Delivery Address
-            </h2>
-            <textarea
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              rows={3}
-              placeholder="House no, street, city..."
-              className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            />
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <MapPin size={16} className="text-emerald-600" /> Delivery Address
+              </h2>
+              <button
+                onClick={onManageAddresses}
+                className="flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+              >
+                <Plus size={12} /> Manage Addresses
+              </button>
+            </div>
+
+            {addresses.length === 0 ? (
+              <div className="text-center py-8 space-y-2">
+                <p className="text-xs text-slate-500">You don't have any saved addresses yet.</p>
+                <button
+                  onClick={onManageAddresses}
+                  className="text-xs font-bold text-white bg-[#00875A] hover:bg-emerald-700 px-4 py-2 rounded-xl transition"
+                >
+                  Add a Delivery Address
+                </button>
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {addresses.map((addr) => {
+                  const active = addr.addressId === selectedAddressId;
+                  return (
+                    <button
+                      key={addr.addressId}
+                      onClick={() => setSelectedAddressId(addr.addressId)}
+                      className={`relative text-left rounded-xl border p-3.5 transition ${
+                        active
+                          ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-500'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      {addr.isDefault && (
+                        <span className="absolute top-2.5 right-2.5 flex items-center gap-1 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
+                          <Star size={8} className="fill-white" /> Default
+                        </span>
+                      )}
+                      <p className="text-xs font-bold text-slate-800 pr-14">{addr.receiverName}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{addr.phoneNumber}</p>
+                      <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                        {addr.street}, {addr.city}, {addr.district}, {addr.province} {addr.postalCode}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">Delivery Zone</label>
               <select
@@ -91,6 +159,12 @@ export default function Checkout({ onBack, onPlaced }) {
               })}
             </div>
           </div>
+
+          {placeError && (
+            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium">
+              {placeError}
+            </div>
+          )}
         </div>
 
         {/* Order Summary */}

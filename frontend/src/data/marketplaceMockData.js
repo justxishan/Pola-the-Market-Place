@@ -24,6 +24,9 @@ export const orderStatusStages = [
   { id: 'delivered', label: 'Delivered' },
 ];
 
+// Order can only be self-cancelled by the customer while it's still in one of these stages.
+export const cancellableOrderStatuses = ['placed', 'confirmed'];
+
 export const farms = [
   {
     id: 'f1',
@@ -33,6 +36,9 @@ export const farms = [
     rating: 4.9,
     reviews: 128,
     deliveryZones: ['Colombo', 'Kandy', 'Gampaha', 'Kurunegala', 'Dambulla'],
+    bio: 'A family-run farm growing rice, bananas, and cinnamon on the same 12 acres for three generations, just outside Dambulla.',
+    certifications: ['GAP Certified', 'Level 3 Verified Seller'],
+    practices: ['No synthetic pesticides', 'Rainwater harvesting', 'Composted natural fertilizer'],
   },
   {
     id: 'f2',
@@ -42,6 +48,9 @@ export const farms = [
     rating: 4.8,
     reviews: 95,
     deliveryZones: ['Colombo', 'Kandy', 'Nuwara Eliya', 'Gampaha'],
+    bio: 'High-altitude vegetable farm in the hill country, specializing in cool-climate carrots and tomatoes harvested weekly.',
+    certifications: ['Organic Sri Lanka'],
+    practices: ['Drip irrigation', 'Crop rotation', 'Hand-picked at peak ripeness'],
   },
   {
     id: 'f3',
@@ -51,6 +60,9 @@ export const farms = [
     rating: 4.7,
     reviews: 64,
     deliveryZones: ['Colombo', 'Jaffna', 'Anuradhapura'],
+    bio: 'A cooperative of smallholder farmers in the Jaffna peninsula growing onions and dry-zone vegetables adapted to the local climate.',
+    certifications: [],
+    practices: ['Traditional dry-zone farming', 'Community-owned cooperative'],
   },
 ];
 

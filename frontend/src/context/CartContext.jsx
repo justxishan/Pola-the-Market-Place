@@ -1,13 +1,41 @@
-import React, { createContext, useState, useMemo } from 'react';
-import { products, deliveryFee, orderStatusStages } from '../data/marketplaceMockData';
+import React, { createContext, useState, useEffect, useMemo } from 'react';
+import { deliveryFee, orderStatusStages } from '../data/marketplaceMockData';
+import { fetchProducts, placeOrder as placeOrderAPI } from '../api/products';
 
 export const CartContext = createContext();
 
+// Same normalization used in hooks/useProducts.js — kept local here so the
+// cart can resolve product details independently of the Marketplace page.
+const normalize = (p) => ({
+  id: p._id,
+  name: p.productName,
+  emoji: '🌿',
+  price: p.unitPrice,
+  unit: p.unit,
+  organic: p.organic,
+  category: (p.categoryId?.categoryName || '').toLowerCase(),
+  farmId: p.farmerId?._id,
+  farmName: p.farmerId?.farmName,
+  rating: 0,
+  stock: p.quantityAvailable,
+});
+
 export const CartProvider = ({ children }) => {
-  const [cartItems, setCartItems] = useState([
-    { productId: 'p1', qty: 2 },
-  ]);
+  const [products, setProducts] = useState([]);
+  const [cartItems, setCartItems] = useState([]);
   const [orders, setOrders] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProducts({ limit: 50 })
+      .then((res) => {
+        if (!cancelled) setProducts((res.items || []).map(normalize));
+      })
+      .catch(() => {
+        if (!cancelled) setProducts([]);
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   const cartLines = useMemo(() => {
     return cartItems
@@ -22,7 +50,7 @@ export const CartProvider = ({ children }) => {
         };
       })
       .filter(Boolean);
-  }, [cartItems]);
+  }, [cartItems, products]);
 
   const subtotal = useMemo(() => {
     return cartLines.reduce((acc, line) => acc + line.lineTotal, 0);
@@ -66,23 +94,15 @@ export const CartProvider = ({ children }) => {
     setCartItems((prev) => prev.filter((item) => item.productId !== productId));
   };
 
-  const placeOrder = ({ address, deliveryZone, paymentMethod }) => {
-    const newOrder = {
-      id: `POLA-${Math.floor(100000 + Math.random() * 900000)}`,
-      lines: [...cartLines],
-      subtotal,
-      deliveryFee,
-      total,
-      address,
-      deliveryZone,
-      paymentMethod,
-      status: 'placed',
-      placedAt: new Date().toISOString(),
-    };
-
-    setOrders((prev) => [newOrder, ...prev]);
+  // Now hits the real backend. Server recomputes prices and stock — never trust
+  // the client cart total. Throws on failure (e.g. "Not enough stock for X");
+  // callers (Checkout.jsx) must catch it.
+  const placeOrder = async ({ deliveryAddress, paymentMethod, notes }) => {
+    const items = cartItems.map((i) => ({ productId: i.productId, quantity: i.qty }));
+    const order = await placeOrderAPI({ items, deliveryAddress, paymentMethod, notes });
+    setOrders((prev) => [order, ...prev]);
     setCartItems([]);
-    return newOrder;
+    return order;
   };
 
   const advanceOrderStatus = (orderId) => {
@@ -99,6 +119,16 @@ export const CartProvider = ({ children }) => {
     );
   };
 
+  const cancelOrder = (orderId, reason) => {
+    setOrders((prevOrders) =>
+      prevOrders.map((ord) =>
+        ord.id === orderId
+          ? { ...ord, status: 'cancelled', cancelReason: reason, cancelledAt: new Date().toISOString() }
+          : ord
+      )
+    );
+  };
+
   return (
     <CartContext.Provider
       value={{
@@ -112,6 +142,7 @@ export const CartProvider = ({ children }) => {
         placeOrder,
         orders,
         advanceOrderStatus,
+        cancelOrder,
       }}
     >
       {children}

@@ -1,20 +1,59 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Sprout } from 'lucide-react';
-import { products } from '../../../data/marketplaceMockData';
+import { Sprout, SlidersHorizontal, X } from 'lucide-react';
+import useProducts from '../../../hooks/useProducts';
+import { getActivePromotions } from '../../../data/dealsMockData';
 import CategoryPills from '../components/CategoryPills';
 import ProductCard from '../components/ProductCard';
+import SearchBar from '../components/marketplace/SearchBar';
+import FilterSidebar, { DEFAULT_FILTERS } from '../components/marketplace/FilterSidebar';
+import DealCard from '../components/deals/DealCard';
 
-export default function Marketplace({ onAdd, onOpenProduct }) {
+export default function Marketplace({ onAdd, onOpenProduct, wishlistIds = [], onToggleWishlist = () => {}, onOpenFarmerProfile, onOpenDeals = () => {} }) {
+  const activePromotions = getActivePromotions();
+  const { products, loading, error } = useProducts();
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const filtered = useMemo(() => {
-    return products.filter((p) => {
+    const min = filters.minPrice !== '' ? Number(filters.minPrice) : null;
+    const max = filters.maxPrice !== '' ? Number(filters.maxPrice) : null;
+
+    let result = products.filter((p) => {
       const matchesCategory = category === 'all' || p.category === category;
       const matchesQuery = p.name.toLowerCase().includes(query.toLowerCase());
-      return matchesCategory && matchesQuery;
+      const matchesMin = min === null || p.price >= min;
+      const matchesMax = max === null || p.price <= max;
+      const matchesOrganic = !filters.organicOnly || p.organic;
+      const matchesFarmer = filters.farmIds.length === 0 || filters.farmIds.includes(p.farmId);
+      const matchesRating = p.rating >= filters.minRating;
+      return (
+        matchesCategory && matchesQuery && matchesMin && matchesMax &&
+        matchesOrganic && matchesFarmer && matchesRating
+      );
     });
-  }, [category, query]);
+
+    if (filters.sort === 'price-asc') result = [...result].sort((a, b) => a.price - b.price);
+    else if (filters.sort === 'price-desc') result = [...result].sort((a, b) => b.price - a.price);
+    else if (filters.sort === 'rating-desc') result = [...result].sort((a, b) => b.rating - a.rating);
+
+    return result;
+  }, [products, category, query, filters]);
+
+  const activeFilterCount =
+    (filters.minPrice !== '' ? 1 : 0) +
+    (filters.maxPrice !== '' ? 1 : 0) +
+    (filters.organicOnly ? 1 : 0) +
+    filters.farmIds.length +
+    (filters.minRating > 0 ? 1 : 0);
+
+  if (loading) {
+    return <div className="text-center text-sm text-slate-500 py-16">Loading products…</div>;
+  }
+  if (error) {
+    return <div className="text-center text-sm text-red-600 py-16">{error}</div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -37,37 +76,93 @@ export default function Marketplace({ onAdd, onOpenProduct }) {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative">
-        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for tomatoes, rice, cinnamon..."
-          className="w-full pl-11 pr-4 py-3 rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm"
-        />
+      {/* Deals strip */}
+      {activePromotions.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Deals happening now</p>
+            <button onClick={onOpenDeals} className="text-xs font-semibold text-emerald-700 hover:underline">
+              See all deals
+            </button>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+            {activePromotions.map((promotion) => (
+              <DealCard key={promotion.id} promotion={promotion} variant="compact" onShopNow={onOpenDeals} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Search + Filter toggle */}
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <SearchBar onSearch={setQuery} />
+        </div>
+        <button
+          onClick={() => setFiltersOpen(true)}
+          className="lg:hidden relative shrink-0 flex items-center gap-1.5 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-600 text-sm font-semibold shadow-sm"
+        >
+          <SlidersHorizontal size={16} />
+          {activeFilterCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* Categories */}
       <CategoryPills active={category} onSelect={setCategory} />
 
-      {/* Product Grid */}
-      {filtered.length === 0 ? (
-        <div className="text-center py-16 text-slate-400 text-sm">
-          No products match your search.
+      <div className="grid lg:grid-cols-[240px_1fr] gap-6 items-start">
+        {/* Desktop sidebar */}
+        <div className="hidden lg:block sticky top-24">
+          <FilterSidebar filters={filters} onChange={setFilters} />
         </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {filtered.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onAdd={onAdd}
-              onOpen={onOpenProduct}
-            />
-          ))}
-        </div>
-      )}
+
+        {/* Mobile filter drawer */}
+        {filtersOpen && (
+          <>
+            <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 lg:hidden" onClick={() => setFiltersOpen(false)} />
+            <div className="fixed top-0 right-0 h-screen w-full max-w-xs bg-slate-50 z-50 shadow-2xl overflow-y-auto p-4 lg:hidden">
+              <div className="flex items-center justify-between mb-3">
+                <p className="font-bold text-slate-800 text-sm">Filters</p>
+                <button onClick={() => setFiltersOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500">
+                  <X size={18} />
+                </button>
+              </div>
+              <FilterSidebar filters={filters} onChange={setFilters} />
+              <button
+                onClick={() => setFiltersOpen(false)}
+                className="w-full mt-4 bg-[#00875A] hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-md transition"
+              >
+                Show {filtered.length} results
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* Product Grid */}
+        {filtered.length === 0 ? (
+          <div className="text-center py-16 text-slate-400 text-sm">
+            No products match your search.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+            {filtered.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onAdd={onAdd}
+                onOpen={onOpenProduct}
+                isWishlisted={wishlistIds.includes(product.id)}
+                onToggleWishlist={() => onToggleWishlist(product.id)}
+                onOpenFarmerProfile={onOpenFarmerProfile}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

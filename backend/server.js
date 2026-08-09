@@ -6,6 +6,11 @@ require('dotenv').config();
 
 const connectDB = require('./config/db.js');
 const authRoutes = require('./routes/authRoutes');
+const productRoutes = require('./routes/productRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+const categoryRoutes = require('./routes/categoryRoutes');
+const farmerRoutes = require('./routes/farmerRoutes');
+const deliveryRoutes = require('./routes/deliveryRoutes');
 
 const app = express();
 
@@ -20,7 +25,7 @@ app.use(cors({
 }));
 
 // 3. Payload Size Limiting (Protects against large payload attacks)
-app.use(express.json({ limit: '10kb' })); 
+app.use(express.json({ limit: '10kb' }));
 
 // Connect Database
 connectDB();
@@ -38,9 +43,14 @@ const authLimiter = rateLimit({
   message: { message: 'Too many authentication attempts from this IP. Account locked for 1 hour.' }
 });
 
-// API Routes with injected limiters
+// API Routes with injected limiters (globalLimiter must be defined before this point)
 app.use('/api', globalLimiter);
 app.use('/api/auth', authLimiter, authRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/categories', categoryRoutes);
+app.use('/api/farmers', farmerRoutes);
+app.use('/api/delivery', deliveryRoutes);
 
 app.get('/', (req, res) => {
   res.send('Pola Secure API is running...');

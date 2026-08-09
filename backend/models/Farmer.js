@@ -9,17 +9,20 @@ const bankAccountSchema = new mongoose.Schema({
 
 const farmerSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-  farmName: { type: String, required: true },
+  farmName: { type: String },
   farmRegistrationNumber: { type: String },
-  farmAddress: { type: String, required: true },
-  farmSize: { type: String, required: true }, // e.g., "5 Acres"
-  farmingType: { type: String, required: true }, // e.g., "Organic", "Conventional"
+  farmAddress: { type: String },
+  farmSize: { type: String }, // e.g., "5 Acres"
+  farmingType: { type: String }, // e.g., "Organic", "Conventional"
   cropCategories: [{ type: String }],
-  yearsOfExperience: { type: Number, required: true },
-  bankAccount: { type: bankAccountSchema, required: true },
-  nationalId: { type: String, required: true, unique: true },
+  yearsOfExperience: { type: Number, default: 0 },
+  bankAccount: { type: bankAccountSchema },
+  // sparse: true — without it, Mongo treats every farmer missing a nationalId
+  // as having the same "null" value and the 2nd one to register would fail
+  // with a duplicate-key error on this unique index.
+  nationalId: { type: String, unique: true, sparse: true },
   taxId: { type: String },
-  emergencyContact: { type: String, required: true },
+  emergencyContact: { type: String },
   verificationDocuments: [{ type: String }], // URLs to documents
   verificationStatus: {
     type: String,
@@ -27,6 +30,11 @@ const farmerSchema = new mongoose.Schema({
     default: 'Pending',
     index: true
   },
+  // Whether the farmer has filled in farm/banking details past the light
+  // registration step. Defaults to true so already-seeded/demo farmers with
+  // full data aren't retroactively blocked — registerUser() explicitly sets
+  // this to false for new light registrations.
+  profileComplete: { type: Boolean, default: true },
   totalSales: { type: Number, default: 0 },
   averageRating: { type: Number, default: 0 }
 }, { timestamps: true });

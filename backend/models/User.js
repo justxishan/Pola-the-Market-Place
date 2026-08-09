@@ -1,11 +1,11 @@
 const mongoose = require('mongoose');
 
 const addressSchema = new mongoose.Schema({
-  country: { type: String, required: true },
-  state: { type: String, required: true },
-  city: { type: String, required: true },
-  postalCode: { type: String, required: true },
-  streetAddress: { type: String, required: true }
+  country: { type: String },
+  state: { type: String },
+  city: { type: String },
+  postalCode: { type: String },
+  streetAddress: { type: String }
 }, { _id: false });
 
 const userSchema = new mongoose.Schema({
@@ -29,7 +29,10 @@ const userSchema = new mongoose.Schema({
     default: 'Prefer_not_to_say' 
   },
   preferredLanguage: { type: String, default: 'English' },
-  address: { type: addressSchema, required: true },
+  // Optional at registration now — not required. Real delivery addresses are
+  // managed per-order (Order.deliveryAddress) and via the account AddressList,
+  // so forcing one address at signup was redundant.
+  address: { type: addressSchema },
   profilePicture: { type: String, default: '' },
   termsAccepted: { type: Boolean, required: true },
   status: {

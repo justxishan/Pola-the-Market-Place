@@ -11,39 +11,50 @@ const addressSchema = z.object({
   streetAddress: z.string().min(1, 'Street address is required').trim()
 });
 
+const bankAccountSchema = z.object({
+  bankName: z.string().min(1),
+  branch: z.string().min(1),
+  accountHolder: z.string().min(1),
+  accountNumber: z.string().min(1)
+});
+
+// NOTE: registration is intentionally "light" now. Only identity + login fields
+// are required. Everything role-specific (farm details, vehicle details, banking)
+// is optional here and gets filled in later via PUT /api/farmers/me or
+// PUT /api/delivery/me, gated behind the requireCompleteProfile middleware.
 const registerSchema = z.object({
   roleName: z.enum(['Admin', 'Customer', 'Farmer', 'DeliveryPartner']),
-  username: z.string().min(3, 'Username must be at least 3 characters').trim().toLowerCase(),
+  username: z.string().min(3, 'Username must be at least 3 characters').trim().toLowerCase().optional(),
   firstName: z.string().min(2, 'First name is required').trim(),
   lastName: z.string().min(2, 'Last name is required').trim(),
   email: z.string().email('Invalid email address format').trim().toLowerCase(),
-  mobileNumber: z.string().regex(/^\+?[1-9]\d{1,14}$/, 'Invalid mobile number format'),
+  mobileNumber: z.string().regex(/^\+?[0-9]{7,15}$/, 'Invalid mobile number format'),
   alternatePhone: z.string().optional(),
   password: z.string().regex(passwordRegex, 'Password must contain at least 8 characters, one uppercase, one lowercase, one number, and one special character'),
   confirmPassword: z.string(),
   dateOfBirth: z.string().optional(),
   gender: z.enum(['Male', 'Female', 'Other', 'Prefer_not_to_say']).optional(),
   preferredLanguage: z.string().default('English'),
-  address: addressSchema,
+  address: addressSchema.partial().optional(),
   termsAccepted: z.literal(true, { errorMap: () => ({ message: "Terms and conditions must be accepted" }) }),
-  
-  // Farmer Specific Fields (Optional at base level, validated in controller based on role)
+
+  // Farmer Specific Fields — all optional at registration, completed later
   farmData: z.object({
     farmName: z.string().min(1), farmRegistrationNumber: z.string().optional(),
     farmAddress: z.string().min(1), farmSize: z.string().min(1),
     farmingType: z.string().min(1), yearsOfExperience: z.number().min(0),
     nationalId: z.string().min(1), emergencyContact: z.string().min(1),
-    bankAccount: z.object({ bankName: z.string(), branch: z.string(), accountHolder: z.string(), accountNumber: z.string() })
-  }).optional(),
+    bankAccount: bankAccountSchema
+  }).partial().optional(),
 
-  // Delivery Specific Fields
+  // Delivery Specific Fields — all optional at registration, completed later
   deliveryData: z.object({
     vehicleType: z.string().min(1), vehicleNumber: z.string().min(1),
     licenseNumber: z.string().min(1), licenseExpiry: z.string(),
     insuranceDetails: z.string().min(1), yearsOfDrivingExperience: z.number().min(0),
     emergencyContact: z.string().min(1),
-    bankAccount: z.object({ bankName: z.string(), branch: z.string(), accountHolder: z.string(), accountNumber: z.string() })
-  }).optional()
+    bankAccount: bankAccountSchema
+  }).partial().optional()
 }).refine(data => data.password === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"],

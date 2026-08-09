@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Circle, Truck, PackageCheck, ClipboardList, Sprout } from 'lucide-react';
+import { Check, Circle, Truck, PackageCheck, ClipboardList, Sprout, XCircle } from 'lucide-react';
 import { orderStatusStages } from '../../../data/marketplaceMockData';
 
 const stageIcons = {
@@ -11,6 +11,15 @@ const stageIcons = {
 };
 
 export default function OrderStatusTimeline({ status }) {
+  if (status === 'cancelled') {
+    return (
+      <div className="flex items-center gap-3 bg-rose-50 border border-rose-100 rounded-xl px-4 py-3">
+        <XCircle size={20} className="text-rose-500 shrink-0" />
+        <p className="text-xs font-semibold text-rose-600">This order was cancelled.</p>
+      </div>
+    );
+  }
+
   const activeIdx = orderStatusStages.findIndex((s) => s.id === status);
 
   return (

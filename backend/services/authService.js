@@ -6,6 +6,24 @@ const DeliveryPartner = require('../models/DeliveryPartner');
 const Admin = require('../models/Admin');
 const { hashPassword, comparePassword, generateToken } = require('../utils/authUtils');
 
+// Registration no longer requires a username field on the form. If one wasn't
+// given, derive it from the email and make sure it's unique.
+const generateUsername = async (email) => {
+  const base = email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '') || 'user';
+  let candidate = base;
+  let suffix = 0;
+  // Practically this loop runs 0-1 times; the suffix only kicks in on a collision.
+  while (await User.findOne({ username: candidate })) {
+    suffix += 1;
+    candidate = `${base}${suffix}`;
+  }
+  return candidate;
+};
+
+// Farmers/DeliveryPartners created via the light registration flow start with
+// profileComplete: false (regardless of the model's own default), so they're
+// funneled through the profile-completion step before they can use
+// role-specific "special functions" like posting a product.
 exports.registerUser = async (userData) => {
   // Destructure the new enterprise schema fields
   const { 
@@ -14,7 +32,9 @@ exports.registerUser = async (userData) => {
     address, termsAccepted, farmData, deliveryData 
   } = userData;
 
-  const userExists = await User.findOne({ $or: [{ email }, { username }] });
+  const orConditions = [{ email }];
+  if (username) orConditions.push({ username });
+  const userExists = await User.findOne({ $or: orConditions });
   if (userExists) {
     const error = new Error('User already exists with this email or username');
     error.statusCode = 400;
@@ -29,22 +49,27 @@ exports.registerUser = async (userData) => {
   }
 
   const hashedPassword = await hashPassword(password);
+  const finalUsername = username || await generateUsername(email);
 
   // Create base User with all new fields
   const user = await User.create({
-    roleId: role._id, username, firstName, lastName, email,
+    roleId: role._id, username: finalUsername, firstName, lastName, email,
     password: hashedPassword, mobileNumber, alternatePhone,
     dateOfBirth: dateOfBirth || null, gender, preferredLanguage,
     address, termsAccepted
   });
 
-  // Create Sub-Profiles dynamically based on provided enterprise data
+  // Create Sub-Profiles dynamically based on provided enterprise data.
+  // farmData/deliveryData may be entirely absent now — that's expected.
+  let profileComplete = true;
   if (roleName === 'Customer') {
     await Customer.create({ userId: user._id });
   } else if (roleName === 'Farmer') {
-    await Farmer.create({ userId: user._id, ...farmData });
+    await Farmer.create({ userId: user._id, ...(farmData || {}), profileComplete: false });
+    profileComplete = false;
   } else if (roleName === 'DeliveryPartner') {
-    await DeliveryPartner.create({ userId: user._id, ...deliveryData });
+    await DeliveryPartner.create({ userId: user._id, ...(deliveryData || {}), profileComplete: false });
+    profileComplete = false;
   } else if (roleName === 'Admin') {
     await Admin.create({ userId: user._id, department: 'General Administration' });
   }
@@ -55,7 +80,7 @@ exports.registerUser = async (userData) => {
     token,
     user: {
       id: user._id, firstName: user.firstName, lastName: user.lastName,
-      email: user.email, role: role.roleName
+      email: user.email, role: role.roleName, profileComplete
     }
   };
 };
@@ -81,11 +106,22 @@ exports.loginUser = async (email, password) => {
   const roleName = user.roleId.roleName;
   const token = generateToken(user._id, roleName);
 
+  // Surface profileComplete so the frontend knows whether to show the
+  // "complete your profile" gate right after login.
+  let profileComplete = true;
+  if (roleName === 'Farmer') {
+    const farmer = await Farmer.findOne({ userId: user._id });
+    profileComplete = farmer ? farmer.profileComplete : false;
+  } else if (roleName === 'DeliveryPartner') {
+    const partner = await DeliveryPartner.findOne({ userId: user._id });
+    profileComplete = partner ? partner.profileComplete : false;
+  }
+
   return {
     token,
     user: {
       id: user._id, firstName: user.firstName, lastName: user.lastName,
-      email: user.email, role: roleName
+      email: user.email, role: roleName, profileComplete
     }
   };
 };

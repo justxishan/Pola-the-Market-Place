@@ -1,10 +1,12 @@
-import React, { useContext } from 'react';
-import { PackageSearch, ChevronRight } from 'lucide-react';
+import React, { useContext, useState } from 'react';
+import { PackageSearch, ChevronRight, Star, XCircle } from 'lucide-react';
 import { CartContext } from '../../../context/CartContext';
-import { formatLKR, orderStatusStages } from '../../../data/marketplaceMockData';
+import { formatLKR, orderStatusStages, cancellableOrderStatuses } from '../../../data/marketplaceMockData';
+import CancelOrderModal from '../components/orders/CancelOrderModal';
 
-export default function OrderHistory({ onOpenOrder, onNavigateShop }) {
-  const { orders } = useContext(CartContext);
+export default function OrderHistory({ onOpenOrder, onNavigateShop, onOpenProduct = () => {} }) {
+  const { orders, cancelOrder } = useContext(CartContext);
+  const [cancellingOrder, setCancellingOrder] = useState(null);
 
   if (orders.length === 0) {
     return (
@@ -26,32 +28,79 @@ export default function OrderHistory({ onOpenOrder, onNavigateShop }) {
       <h1 className="text-2xl font-black text-slate-900">My Orders</h1>
       <div className="space-y-3">
         {orders.map((order) => {
-          const statusLabel = orderStatusStages.find((s) => s.id === order.status)?.label;
+          const isCancelled = order.status === 'cancelled';
+          const statusLabel = isCancelled ? 'Cancelled' : orderStatusStages.find((s) => s.id === order.status)?.label;
+          const isDelivered = order.status === 'delivered';
+          const canCancel = cancellableOrderStatuses.includes(order.status);
           return (
-            <button
+            <div
               key={order.id}
-              onClick={() => onOpenOrder(order)}
-              className="w-full flex items-center justify-between bg-white/90 border border-slate-200/80 rounded-2xl p-4 hover:shadow-md hover:-translate-y-0.5 transition-all text-left"
+              className="bg-white/90 border border-slate-200/80 rounded-2xl p-4 hover:shadow-md transition-all"
             >
-              <div>
-                <p className="text-sm font-bold text-slate-800">{order.id}</p>
-                <p className="text-xs text-slate-500">
-                  {order.lines.length} item{order.lines.length > 1 ? 's' : ''} · {formatLKR(order.total)}
-                </p>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {new Date(order.placedAt).toLocaleDateString('en-LK')}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="bg-emerald-100 text-emerald-700 text-[11px] font-bold px-2.5 py-1 rounded-full">
-                  {statusLabel}
-                </span>
-                <ChevronRight size={16} className="text-slate-400" />
-              </div>
-            </button>
+              <button
+                onClick={() => onOpenOrder(order)}
+                className="w-full flex items-center justify-between text-left"
+              >
+                <div>
+                  <p className="text-sm font-bold text-slate-800">{order.id}</p>
+                  <p className="text-xs text-slate-500">
+                    {order.lines.length} item{order.lines.length > 1 ? 's' : ''} · {formatLKR(order.total)}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {new Date(order.placedAt).toLocaleDateString('en-LK')}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                      isCancelled ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {statusLabel}
+                  </span>
+                  <ChevronRight size={16} className="text-slate-400" />
+                </div>
+              </button>
+
+              {isDelivered && (
+                <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                  {order.lines.map((line) => (
+                    <button
+                      key={line.productId}
+                      onClick={() => onOpenProduct(line.product)}
+                      className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 rounded-lg transition"
+                    >
+                      <Star size={11} /> Review {line.product.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {canCancel && (
+                <div className="mt-3 pt-3 border-t border-slate-100">
+                  <button
+                    onClick={() => setCancellingOrder(order)}
+                    className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-500 hover:text-rose-600"
+                  >
+                    <XCircle size={13} /> Cancel Order
+                  </button>
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
+
+      {cancellingOrder && (
+        <CancelOrderModal
+          order={cancellingOrder}
+          onClose={() => setCancellingOrder(null)}
+          onConfirm={(reason) => {
+            cancelOrder(cancellingOrder.id, reason);
+            setCancellingOrder(null);
+          }}
+        />
+      )}
     </div>
   );
 }

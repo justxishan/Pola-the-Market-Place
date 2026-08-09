@@ -9,16 +9,18 @@ const bankAccountSchema = new mongoose.Schema({
 
 const deliveryPartnerSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-  vehicleType: { type: String, required: true },
-  vehicleNumber: { type: String, required: true, unique: true },
-  licenseNumber: { type: String, required: true, unique: true },
-  licenseExpiry: { type: Date, required: true },
-  insuranceDetails: { type: String, required: true },
-  yearsOfDrivingExperience: { type: Number, required: true },
-  emergencyContact: { type: String, required: true },
+  vehicleType: { type: String },
+  // sparse: true — same reasoning as Farmer.nationalId: lets multiple partners
+  // register without one of these before hitting the unique-index collision.
+  vehicleNumber: { type: String, unique: true, sparse: true },
+  licenseNumber: { type: String, unique: true, sparse: true },
+  licenseExpiry: { type: Date },
+  insuranceDetails: { type: String },
+  yearsOfDrivingExperience: { type: Number, default: 0 },
+  emergencyContact: { type: String },
   deliveryZones: [{ type: String }],
   preferredWorkingHours: { type: String },
-  bankAccount: { type: bankAccountSchema, required: true },
+  bankAccount: { type: bankAccountSchema },
   identityVerificationDocuments: [{ type: String }],
   availabilityStatus: {
     type: String,
@@ -26,6 +28,8 @@ const deliveryPartnerSchema = new mongoose.Schema({
     default: 'Offline',
     index: true
   },
+  // See Farmer.profileComplete for the reasoning behind defaulting to true.
+  profileComplete: { type: Boolean, default: true },
   averageRating: { type: Number, default: 0 }
 }, { timestamps: true });
 
