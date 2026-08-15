@@ -1,21 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchProducts } from '../api/products';
-
-// Normalizes a backend Product doc into the shape the UI already expects
-// from marketplaceMockData.js (id, name, price, category, farmId, organic, rating, stock).
-const normalize = (p) => ({
-  id: p._id,
-  name: p.productName,
-  emoji: '🌿',
-  price: p.unitPrice,
-  unit: p.unit,
-  organic: p.organic,
-  category: (p.categoryId?.categoryName || '').toLowerCase(),
-  farmId: p.farmerId?._id,
-  farmName: p.farmerId?.farmName,
-  rating: 0, // reviews not wired up yet
-  stock: p.quantityAvailable,
-});
+import { normalizeProduct } from '../utils/normalizeProduct';
 
 export default function useProducts() {
   const [products, setProducts] = useState([]);
@@ -28,7 +13,7 @@ export default function useProducts() {
     fetchProducts({ limit: 50 })
       .then((res) => {
         if (cancelled) return;
-        setProducts((res.items || []).map(normalize));
+        setProducts((res.items || []).map(normalizeProduct));
         setError(null);
       })
       .catch((err) => {

@@ -1,11 +1,8 @@
 import React from 'react';
 import { HeartOff } from 'lucide-react';
-import { products } from '../../../data/marketplaceMockData';
 import WishlistGrid from '../components/wishlist/WishlistGrid';
 
-export default function WishlistPage({ wishlistIds, onToggleWishlist, onAdd, onOpenProduct, onNavigateShop, onOpenFarmerProfile }) {
-  const wishlisted = products.filter((p) => wishlistIds.includes(p.id));
-
+export default function WishlistPage({ products, wishlistIds, onToggleWishlist, onAdd, onOpenProduct, onNavigateShop, onOpenFarmerProfile }) {
   return (
     <div className="space-y-6">
       <div>
@@ -13,7 +10,7 @@ export default function WishlistPage({ wishlistIds, onToggleWishlist, onAdd, onO
         <p className="text-sm text-slate-500">Products you've saved for later.</p>
       </div>
 
-      {wishlisted.length === 0 ? (
+      {products.length === 0 ? (
         <div className="flex flex-col items-center justify-center text-center py-24 gap-3 text-slate-400">
           <HeartOff size={40} />
           <p className="text-sm font-medium">Your wishlist is empty</p>
@@ -26,7 +23,7 @@ export default function WishlistPage({ wishlistIds, onToggleWishlist, onAdd, onO
         </div>
       ) : (
         <WishlistGrid
-          products={wishlisted}
+          products={products}
           wishlistIds={wishlistIds}
           onToggleWishlist={onToggleWishlist}
           onAdd={onAdd}

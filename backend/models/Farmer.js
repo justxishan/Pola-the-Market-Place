@@ -1,11 +1,5 @@
 const mongoose = require('mongoose');
-
-const bankAccountSchema = new mongoose.Schema({
-  bankName: { type: String, required: true },
-  branch: { type: String, required: true },
-  accountHolder: { type: String, required: true },
-  accountNumber: { type: String, required: true }
-}, { _id: false });
+const bankAccountSchema = require('./schemas/bankAccountSchema');
 
 const farmerSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },

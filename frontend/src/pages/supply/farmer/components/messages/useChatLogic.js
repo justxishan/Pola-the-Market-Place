@@ -1,212 +1,321 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  fetchConversations,
+  fetchMessages,
+  sendMessage as sendMessageApi,
+  markConversationRead,
+} from '../../../../../api/messages';
+import { fetchMyProducts } from '../../../../../api/products';
 
-const initialConversations = [
-  {
-    id: 'conv-1',
-    customer: {
-      name: 'Keells Supermarket Colombo',
-      email: 'purchasing@keells.lk',
-      phone: '+94 11 234 5678',
-      district: 'Colombo',
-      address: 'No. 112, Union Place, Colombo 02',
-      totalSpent: 480000,
-      totalOrders: 14,
-      loyaltyLevel: 'Platinum',
-      rating: 5.0,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
-    },
-    orderRef: 'ORD-8921',
-    priority: 'High',
-    pinned: true,
-    archived: false,
-    unread: 2,
-    online: true,
-    category: 'Negotiations',
-    messages: [
-      { id: 'm1', sender: 'buyer', text: 'Good morning Janaka! We need 200kg Red Onions for our Colombo outlets by tomorrow.', timestamp: '09:15 AM' },
-      { id: 'm2', sender: 'farmer', text: 'Good morning! Yes, our Red Onions are fresh harvested. Price is LKR 320/kg.', timestamp: '09:18 AM' },
-      { id: 'm3', sender: 'buyer', text: 'Can you offer a bulk discount if we also add 100kg Samba Rice to the order?', timestamp: '09:22 AM' }
-    ]
-  },
-  {
-    id: 'conv-2',
-    customer: {
-      name: 'Saman Wholesale Store',
-      email: 'saman@wholesaledambulla.lk',
-      phone: '+94 77 987 6543',
-      district: 'Dambulla',
-      address: 'Economic Center Lot 14, Dambulla',
-      totalSpent: 220000,
-      totalOrders: 8,
-      loyaltyLevel: 'Gold',
-      rating: 4.8,
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80'
-    },
-    orderRef: 'ORD-8918',
-    priority: 'Normal',
-    pinned: false,
-    archived: false,
-    unread: 0,
-    online: false,
-    category: 'Logistics',
-    messages: [
-      { id: 'm10', sender: 'buyer', text: 'Driver is arriving at Dambulla farm lot at 3 PM today.', timestamp: 'Yesterday 02:10 PM' },
-      { id: 'm11', sender: 'farmer', text: 'Noted Saman! The 500kg Samba Rice bags are packed and staged.', timestamp: 'Yesterday 02:25 PM' }
-    ]
-  },
-  {
-    id: 'conv-3',
-    customer: {
-      name: 'Fresh Veggies Kandy',
-      email: 'info@freshkandy.lk',
-      phone: '+94 81 223 9900',
-      district: 'Kandy',
-      address: 'Peradeniya Road, Kandy',
-      totalSpent: 44300,
-      totalOrders: 1,
-      loyaltyLevel: 'Bronze',
-      rating: 4.5,
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80'
-    },
-    orderRef: 'ORD-8902',
-    priority: 'Low',
-    pinned: false,
-    archived: false,
-    unread: 0,
-    online: true,
-    category: 'Inquiry',
-    messages: [
-      { id: 'm20', sender: 'buyer', text: 'The Nuwara Eliya Carrot delivery received in great quality. Thank you!', timestamp: '02 Aug 2026' }
-    ]
+// Batch 5 (Frontend Wiring Plan) — Customer Messaging.
+//
+// A few things the mock data assumed that backend/models/Conversation.js
+// and backend/models/Message.js simply don't have, so this hook (and the
+// components below it) trim rather than fake them:
+//   - No pinned/archived/priority fields on Conversation — kept as
+//     client-only UI state (not persisted, resets on refresh), same
+//     pattern as the notifications hook's archive/delete.
+//   - No online-presence field — dropped, needs real-time infra (Socket.io
+//     is explicitly a later upgrade per the backend plan).
+//   - No avatar/email/phone/address/district/totalSpent/totalOrders/
+//     loyaltyLevel on the populated customer — the endpoint only returns
+//     the customer's name. CustomerPanel is trimmed to match.
+//   - No `unreadCount`/last-message-preview field on the Conversation list
+//     endpoint — computed here by fetching each conversation's messages
+//     (capped page) right after the list loads, same fan-out precedent as
+//     CustomerReviewsSection.jsx (Batch 4). Fine at this scale; a real
+//     "conversation preview" field on the list endpoint would replace it.
+//   - Message.body is plain text only (no structured attachment/productCard
+//     field) — "Share Crop Card" now sends a real formatted text message
+//     instead of rendering a special card that wouldn't survive a refresh.
+//   - Conversation creation is explicitly out of scope for this backend
+//     batch (see the model's own comment) — "New Conversation" surfaces
+//     that instead of faking a thread that goes nowhere.
+
+const POLL_INTERVAL_MS = 12000;
+
+const getInitials = (name) =>
+  (name || 'PC')
+    .split(' ')
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+const formatTimestamp = (isoDate) => {
+  if (!isoDate) return '';
+  const date = new Date(isoDate);
+  const now = new Date();
+  const sameDay = date.toDateString() === now.toDateString();
+  if (sameDay) return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `Yesterday ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   }
-];
+  return date.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
+const toMessageUiShape = (m) => ({
+  id: m._id,
+  sender: m.senderRole === 'Farmer' ? 'farmer' : 'buyer',
+  text: m.body,
+  timestamp: formatTimestamp(m.createdAt),
+  readAt: m.readAt,
+});
+
+// Merges a raw Conversation doc with its fetched messages into the flat
+// shape ChatSidebar/ChatWindow/CustomerPanel expect. `pinned`/`archived`/
+// `priority` come from the previous UI-shape object (if any) so a poll
+// refresh doesn't stomp on client-only state the farmer just set.
+const toUiShape = (conv, messages, prev) => {
+  const name =
+    [conv.customerId?.userId?.firstName, conv.customerId?.userId?.lastName]
+      .filter(Boolean)
+      .join(' ') || 'Pola Customer';
+
+  const uiMessages = (messages || []).map(toMessageUiShape);
+  const lastMsg = uiMessages[uiMessages.length - 1];
+
+  return {
+    id: conv._id,
+    customer: {
+      name,
+      initials: getInitials(name),
+    },
+    productName: conv.productId?.productName || null,
+    orderId: conv.orderId || null,
+    lastMessageAt: conv.lastMessageAt,
+    lastMessagePreview: lastMsg?.text || 'No messages yet',
+    lastMessageTimestamp: lastMsg?.timestamp || '',
+    messages: uiMessages,
+    unreadCount: (messages || []).filter((m) => m.senderRole === 'Customer' && !m.readAt).length,
+    // Client-only — no backing field on Conversation (see note above).
+    pinned: prev?.pinned ?? false,
+    archived: prev?.archived ?? false,
+    priority: prev?.priority ?? 'Normal',
+  };
+};
 
 export default function useChatLogic() {
-  const [conversations, setConversations] = useState(initialConversations);
-  const [activeConversationId, setActiveConversationId] = useState('conv-1');
+  const [conversations, setConversations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [sendError, setSendError] = useState('');
+
+  const [activeConversationId, setActiveConversationId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState('All'); // All | Unread | Pinned | Archived
   const [messageInput, setMessageInput] = useState('');
   const [showCustomerPanel, setShowCustomerPanel] = useState(true);
-  const [isTyping, setIsTyping] = useState(false);
+  const [sending, setSending] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+
+  const [products, setProducts] = useState([]);
 
   // Modals state
   const [showQuickReplies, setShowQuickReplies] = useState(false);
   const [showProductShareModal, setShowProductShareModal] = useState(false);
-  const [showAttachmentModal, setShowAttachmentModal] = useState(false);
+
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
+  const activeConversationIdRef = useRef(activeConversationId);
+  activeConversationIdRef.current = activeConversationId;
 
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3000);
   };
 
+  // Loads the conversation list, then fans out one fetchMessages call per
+  // conversation (see the note at the top of this file). `silent` skips the
+  // full-page loading spinner for background polls.
+  const loadConversations = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    setLoadError('');
+
+    return fetchConversations()
+      .then((convs) =>
+        Promise.all(
+          convs.map((conv) =>
+            fetchMessages(conv._id, { limit: 30 })
+              .then((result) => ({ conv, messages: result.items || [] }))
+              .catch(() => ({ conv, messages: [] }))
+          )
+        )
+      )
+      .then((pairs) => {
+        const prevById = new Map(conversationsRef.current.map((c) => [c.id, c]));
+        const mapped = pairs.map(({ conv, messages }) =>
+          toUiShape(conv, messages, prevById.get(conv._id))
+        );
+        setConversations(mapped);
+        // Keep the active thread selected if it still exists; otherwise
+        // default to the most recently active conversation.
+        setActiveConversationId((prevId) => {
+          if (prevId && mapped.some((c) => c.id === prevId)) return prevId;
+          return mapped[0]?.id ?? null;
+        });
+      })
+      .catch((err) => {
+        setLoadError(err.response?.data?.message || 'Could not load conversations');
+      })
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    loadConversations();
+    fetchMyProducts()
+      .then(setProducts)
+      .catch(() => setProducts([]));
+  }, [loadConversations]);
+
+  // Polling — no Socket.io yet (backend Batch 6's own note). Re-fetches the
+  // conversation list (for previews/unread on other threads) on an
+  // interval; cleared on unmount.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadConversations(true);
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [loadConversations]);
+
   const activeConv = useMemo(() => {
-    return conversations.find(c => c.id === activeConversationId) || conversations[0];
+    return conversations.find((c) => c.id === activeConversationId) || null;
   }, [conversations, activeConversationId]);
 
   const filteredConversations = useMemo(() => {
-    return conversations.filter(conv => {
+    return conversations.filter((conv) => {
+      const q = searchQuery.toLowerCase();
       const matchSearch =
-        conv.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        conv.orderRef.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        conv.customer.district.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        conv.customer.name.toLowerCase().includes(q) ||
+        (conv.productName || '').toLowerCase().includes(q);
 
       if (!matchSearch) return false;
 
-      if (filterTab === 'Unread') return conv.unread > 0 && !conv.archived;
+      if (filterTab === 'Unread') return conv.unreadCount > 0 && !conv.archived;
       if (filterTab === 'Pinned') return conv.pinned && !conv.archived;
       if (filterTab === 'Archived') return conv.archived;
       return !conv.archived;
-    });
+    }).sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt));
   }, [conversations, searchQuery, filterTab]);
 
-  const handleSendMessage = (customText = null, productCard = null) => {
-    const textToSend = customText || messageInput;
-    if (!textToSend.trim() && !productCard) return;
-
-    const newMsg = {
-      id: Date.now().toString(),
-      sender: 'farmer',
-      text: textToSend,
-      productCard: productCard || null,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    setConversations(prev =>
-      prev.map(c => {
-        if (c.id === activeConversationId) {
-          return {
-            ...c,
-            messages: [...c.messages, newMsg],
-            unread: 0
-          };
-        }
-        return c;
-      })
-    );
-
-    setMessageInput('');
-
-    // Simulate buyer auto-reply after 1.5 seconds
-    setIsTyping(true);
-    setTimeout(() => {
-      setIsTyping(false);
-      const replyMsg = {
-        id: (Date.now() + 1).toString(),
-        sender: 'buyer',
-        text: 'Thank you Janaka! We have updated our purchase invoice accordingly.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      setConversations(prev =>
-        prev.map(c => {
-          if (c.id === activeConversationId) {
-            return {
-              ...c,
-              messages: [...c.messages, replyMsg]
-            };
-          }
-          return c;
+  // Marks the thread read on the server (only the customer's messages, per
+  // markConversationRead) and clears the local unread badge — called
+  // whenever a thread is opened.
+  const openConversation = (id) => {
+    setActiveConversationId(id);
+    const conv = conversationsRef.current.find((c) => c.id === id);
+    if (conv && conv.unreadCount > 0) {
+      markConversationRead(id)
+        .then(() => {
+          setConversations((prev) =>
+            prev.map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c))
+          );
         })
-      );
-    }, 1800);
+        .catch(() => {
+          // Non-fatal — the badge just won't clear until the next poll.
+        });
+    }
   };
 
+  const handleSendMessage = (customText = null) => {
+    const body = (customText || messageInput).trim();
+    const conversationId = activeConversationIdRef.current;
+    if (!body || !conversationId) return;
+
+    setSendError('');
+    setSending(true);
+    sendMessageApi(conversationId, body)
+      .then((message) => {
+        const uiMessage = toMessageUiShape(message);
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === conversationId
+              ? {
+                  ...c,
+                  messages: [...c.messages, uiMessage],
+                  lastMessageAt: message.createdAt,
+                  lastMessagePreview: uiMessage.text,
+                  lastMessageTimestamp: uiMessage.timestamp,
+                }
+              : c
+          )
+        );
+        setMessageInput('');
+      })
+      .catch((err) => {
+        setSendError(err.response?.data?.message || 'Failed to send message');
+      })
+      .finally(() => setSending(false));
+  };
+
+  // Sends a plain-text summary of the product — Message.body is a plain
+  // string (no structured attachment field on the backend model), so a
+  // dedicated "card" bubble wouldn't survive a refresh; this keeps what's
+  // sent and what's later displayed consistent.
+  const handleShareProduct = (product) => {
+    const text = `Shared product offer: ${product.productName} — LKR ${product.unitPrice}/${product.unit || 'kg'}, ${product.quantityAvailable} ${product.unit || 'kg'} available.`;
+    handleSendMessage(text);
+    setShowProductShareModal(false);
+  };
+
+  // No backend field for either — client-only, resets on refresh (flagged
+  // in the file-level comment above rather than persisted silently).
   const togglePin = (id) => {
-    setConversations(prev =>
-      prev.map(c => (c.id === id ? { ...c, pinned: !c.pinned } : c))
+    setConversations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c))
     );
-    showToast('Conversation pin updated.');
+    showToast('Conversation pin updated (not saved to server — no backend field yet).');
   };
 
   const toggleArchive = (id) => {
-    setConversations(prev =>
-      prev.map(c => (c.id === id ? { ...c, archived: !c.archived } : c))
+    setConversations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, archived: !c.archived } : c))
     );
-    showToast('Conversation archive state changed.');
+    showToast('Conversation archive state changed (not saved to server — no backend field yet).');
   };
 
   const setPriority = (newPriority) => {
-    setConversations(prev =>
-      prev.map(c => (c.id === activeConversationId ? { ...c, priority: newPriority } : c))
+    const id = activeConversationIdRef.current;
+    setConversations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, priority: newPriority } : c))
     );
-    showToast(`Priority set to ${newPriority}`);
+    showToast(`Priority set to ${newPriority} (not saved to server — no backend field yet).`);
+  };
+
+  // Conversation creation is out of scope for this backend batch (see
+  // Conversation.js's own comment: threads are customer-initiated). Rather
+  // than faking a new thread that has nowhere to send, this just says so.
+  const handleNewConversationRequest = () => {
+    showToast('New conversations are started by the customer — nothing to create here yet.');
   };
 
   return {
     conversations,
+    loading,
+    loadError,
+    sendError,
+    reloadConversations: () => loadConversations(),
     activeConversationId,
-    setActiveConversationId,
+    setActiveConversationId: openConversation,
     searchQuery,
     setSearchQuery,
     filterTab,
     setFilterTab,
     filteredConversations,
     activeConv,
-    isTyping,
+    sending,
     messageInput,
     setMessageInput,
     handleSendMessage,
+    handleShareProduct,
+    handleNewConversationRequest,
+    products,
     showCustomerPanel,
     setShowCustomerPanel,
     togglePin,
@@ -217,7 +326,5 @@ export default function useChatLogic() {
     setShowQuickReplies,
     showProductShareModal,
     setShowProductShareModal,
-    showAttachmentModal,
-    setShowAttachmentModal
   };
 }

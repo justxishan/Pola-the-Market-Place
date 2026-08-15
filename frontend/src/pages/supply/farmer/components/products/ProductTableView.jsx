@@ -1,8 +1,18 @@
 import React from 'react';
-import { Sprout, Edit3, Trash2, Eye, CheckCircle, AlertCircle, AlertTriangle, MapPin } from 'lucide-react';
+import { Sprout, Edit3, Trash2, Eye, CheckCircle, AlertCircle, AlertTriangle, MapPin, Ban } from 'lucide-react';
 
 export default function ProductTableView({ products, onView, onEdit, onDelete }) {
   const getStatusBadge = (qty, status) => {
+    // Phase 2 / Step 2.2: a soft-deleted product comes back from the
+    // backend with status 'Inactive' — without this case it fell through
+    // to the final branch and was mislabeled "Available".
+    if (status === 'Inactive') {
+      return (
+        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-600 inline-flex items-center gap-1">
+          <Ban size={12} /> Inactive
+        </span>
+      );
+    }
     if (qty === 0 || status === 'Out of Stock') {
       return (
         <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 inline-flex items-center gap-1">

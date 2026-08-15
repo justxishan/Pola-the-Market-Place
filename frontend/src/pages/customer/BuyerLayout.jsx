@@ -1,11 +1,24 @@
-
-import React, { useState, useContext, useMemo } from 'react';
+import React, { useState, useContext, useMemo, useEffect, useCallback } from 'react';
 import { ShoppingCart, PackageSearch, LogOut, Sprout, Heart, MessageCircle, Tag } from 'lucide-react';
 import { CartProvider, CartContext } from '../../context/CartContext';
-import { customerProfile, customerAddresses } from '../../data/customerAccountMockData';
-import { initialWishlistProductIds } from '../../data/wishlistMockData';
-import { initialReviews } from '../../data/reviewsMockData';
-import { initialNotifications } from '../../data/notificationsMockData';
+import { customerProfile } from '../../data/customerAccountMockData';
+import {
+  fetchAddresses,
+  createAddress as createAddressAPI,
+  updateAddress as updateAddressAPI,
+  deleteAddress as deleteAddressAPI,
+  fetchWishlist,
+  addToWishlist as addToWishlistAPI,
+  removeFromWishlist as removeFromWishlistAPI,
+  fetchNotifications,
+  markNotificationRead as markNotificationReadAPI,
+  markAllNotificationsRead as markAllNotificationsReadAPI,
+} from '../../api/customer';
+import {
+  fetchProductReviews,
+  createReview as createReviewAPI,
+} from '../../api/products';
+import { normalizeProduct } from '../../utils/normalizeProduct';
 import useChatLogic from './hooks/useChatLogic';
 import Marketplace from './pages/Marketplace';
 import ProductDetail from './pages/ProductDetail';
@@ -21,6 +34,12 @@ import DealsPage from './pages/DealsPage';
 import CartDrawer from './components/CartDrawer';
 import NotificationBell from './components/notifications/NotificationBell';
 
+// Phase 1 / Step 4 (Addresses): the backend returns Mongo _ids, but
+// AddressList.jsx/AddressFormModal.jsx/Checkout.jsx all already key off
+// `addressId` (a holdover from the mock data shape) — normalize here rather
+// than touching every consumer.
+const normalizeAddress = (a) => ({ ...a, addressId: a._id });
+
 function BuyerShell({ onLogout }) {
   const { addItem, itemCount, orders } = useContext(CartContext);
   const chat = useChatLogic();
@@ -33,26 +52,124 @@ function BuyerShell({ onLogout }) {
   const [cartOpen, setCartOpen] = useState(false);
 
   const [profile, setProfile] = useState(customerProfile);
-  const [addresses, setAddresses] = useState(customerAddresses);
-  const [wishlistIds, setWishlistIds] = useState(initialWishlistProductIds);
-  const [reviews, setReviews] = useState(initialReviews);
-  const [notifications, setNotifications] = useState(initialNotifications);
+  const [addresses, setAddresses] = useState([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [wishlistProducts, setWishlistProducts] = useState([]);
+  const [wishlistLoading, setWishlistLoading] = useState(true);
+  // Phase 1 / Step 6 (Reviews): reviews are fetched per-product from
+  // GET /products/:id/reviews (see refreshProductReviews below) rather than
+  // held as one global mock array — there's no endpoint that returns every
+  // review across all products, nor a need for one.
+  const [productReviews, setProductReviews] = useState([]);
+  const [productReviewsLoading, setProductReviewsLoading] = useState(false);
+  // Phase 1 / Step 7 (Notifications): notifications and their unread count
+  // now come from GET /notifications instead of the static mock array —
+  // unreadCount is server-computed rather than derived client-side, since
+  // the fetched `items` here is only a recent page, not every notification.
+  const [notifications, setNotifications] = useState([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [followedFarmIds, setFollowedFarmIds] = useState([]);
 
   const customerName = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'You';
-  const unreadNotifCount = useMemo(() => notifications.filter((n) => !n.isRead).length, [notifications]);
+
+  // Phase 1 / Step 4: addresses now come from GET /customer/addresses
+  // instead of the customerAddresses mock.
+  const refreshAddresses = useCallback(async () => {
+    setAddressesLoading(true);
+    try {
+      const raw = await fetchAddresses();
+      setAddresses(raw.map(normalizeAddress));
+    } catch {
+      setAddresses([]);
+    } finally {
+      setAddressesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAddresses();
+  }, [refreshAddresses]);
+
+  // Phase 1 / Step 5: wishlist now comes from GET /customer/wishlist
+  // instead of the wishlistMockData ids. Kept as full product objects
+  // (not just ids) so WishlistPage never has to touch the marketplace
+  // mock to render itself.
+  const refreshWishlist = useCallback(async () => {
+    setWishlistLoading(true);
+    try {
+      const raw = await fetchWishlist();
+      setWishlistProducts(raw.map(normalizeProduct));
+    } catch {
+      setWishlistProducts([]);
+    } finally {
+      setWishlistLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshWishlist();
+  }, [refreshWishlist]);
+
+  const wishlistIds = useMemo(() => wishlistProducts.map((p) => p.id), [wishlistProducts]);
+
+  // Phase 1 / Step 7 (Notifications): polls GET /notifications rather than
+  // holding a static mock array — per parent roadmap §4.5, polling is the
+  // right scope for notifications (WebSockets are reserved for chat, out of
+  // scope this phase). A failed poll leaves existing state alone rather than
+  // flashing to empty on a transient network error.
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const { items, unreadCount } = await fetchNotifications({ limit: 20 });
+      setNotifications(items.map((n) => ({ ...n, id: n._id })));
+      setUnreadNotifCount(unreadCount);
+    } catch {
+      // leave existing state as-is
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshNotifications();
+    const interval = setInterval(refreshNotifications, 30000);
+    return () => clearInterval(interval);
+  }, [refreshNotifications]);
+
+  // Phase 1 / Step 6 (Reviews): fetched fresh whenever a product is opened,
+  // mirroring the refreshAddresses/refreshWishlist pattern above.
+  const refreshProductReviews = useCallback(async (productId) => {
+    if (!productId) {
+      setProductReviews([]);
+      return;
+    }
+    setProductReviewsLoading(true);
+    try {
+      const { items } = await fetchProductReviews(productId);
+      setProductReviews(items);
+    } catch {
+      setProductReviews([]);
+    } finally {
+      setProductReviewsLoading(false);
+    }
+  }, []);
 
   const goShop = () => setView('shop');
   const openProduct = (product) => {
     setSelectedProduct(product);
     setView('product');
+    refreshProductReviews(product?.id);
   };
   const openCheckout = () => {
     setCartOpen(false);
     setView('checkout');
   };
-  const handleOrderPlaced = (order) => {
-    setSelectedOrder(order);
+  // Phase 2 / Step 2.1: a cart spanning multiple farmers is split
+  // server-side into one order per farmer (see backend/models/Order.js
+  // ADR) — Checkout.jsx now calls onPlaced with an ARRAY of orders, not
+  // one. We show tracking for the first one; OrderTracking itself fetches
+  // the full order (including `siblingOrderIds`) and surfaces a note when
+  // this checkout produced more than one order, so nothing else here needs
+  // to change to support the multi-farmer case.
+  const handleOrderPlaced = (placedOrders) => {
+    setSelectedOrder(placedOrders[0]);
     setView('tracking');
   };
   const openOrder = (order) => {
@@ -74,36 +191,58 @@ function BuyerShell({ onLogout }) {
     setProfile((prev) => ({ ...prev, ...updates }));
   };
 
-  const addAddress = (address) => {
+  // Address CRUD below all hit the real API and throw on failure — callers
+  // (AccountHub.jsx) must await and catch, per Step 4 of the phase plan.
+
+  const addAddress = async (address) => {
+    // addressId/customerId are client-side-only bookkeeping from the form —
+    // the backend assigns its own _id and derives customerId from the JWT.
+    const { addressId, customerId, ...payload } = address;
+    const created = await createAddressAPI(payload);
     setAddresses((prev) => {
-      const next = address.isDefault ? prev.map((a) => ({ ...a, isDefault: false })) : prev;
-      return [...next, address];
+      const next = created.isDefault ? prev.map((a) => ({ ...a, isDefault: false })) : prev;
+      return [...next, normalizeAddress(created)];
     });
   };
 
-  const updateAddress = (address) => {
+  const updateAddress = async (address) => {
+    const { addressId, customerId, ...payload } = address;
+    const updated = await updateAddressAPI(addressId, payload);
     setAddresses((prev) =>
       prev.map((a) => {
-        if (a.addressId === address.addressId) return address;
-        if (address.isDefault) return { ...a, isDefault: false };
-        return a;
+        if (a.addressId === addressId) return normalizeAddress(updated);
+        return updated.isDefault ? { ...a, isDefault: false } : a;
       })
     );
   };
 
-  const deleteAddress = (addressId) => {
-    setAddresses((prev) => prev.filter((a) => a.addressId !== addressId));
+  const deleteAddress = async (addressId) => {
+    await deleteAddressAPI(addressId);
+    // The backend may promote another address to default on delete — just
+    // re-fetch rather than trying to replicate that logic client-side.
+    await refreshAddresses();
   };
 
-  const setDefaultAddress = (addressId) => {
-    setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.addressId === addressId })));
-  };
-
-  const toggleWishlist = (productId) => {
-    if (!productId) return;
-    setWishlistIds((prev) =>
-      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+  const setDefaultAddress = async (addressId) => {
+    const updated = await updateAddressAPI(addressId, { isDefault: true });
+    setAddresses((prev) =>
+      prev.map((a) => (a.addressId === addressId ? normalizeAddress(updated) : { ...a, isDefault: false }))
     );
+  };
+
+  const toggleWishlist = async (productId) => {
+    if (!productId) return;
+    try {
+      if (wishlistIds.includes(productId)) {
+        await removeFromWishlistAPI(productId);
+      } else {
+        await addToWishlistAPI(productId);
+      }
+      await refreshWishlist();
+    } catch {
+      // Leave state as-is on failure — better to show stale-but-correct
+      // data than to silently flip the heart on a request that didn't land.
+    }
   };
 
   const toggleFollowFarm = (farmId) => {
@@ -113,26 +252,38 @@ function BuyerShell({ onLogout }) {
     );
   };
 
-  const addReview = (productId, { rating, comment }) => {
-    setReviews((prev) => [
-      ...prev,
-      {
-        id: `r${Date.now()}`,
-        productId,
-        customerName,
-        rating,
-        comment,
-        createdAt: new Date().toISOString(),
-      },
-    ]);
+  // Phase 1 / Step 6 (Reviews): posts to the real API and re-fetches so the
+  // new review's server-computed id/createdAt/customerName come from the
+  // source of truth rather than being faked client-side. Throws on failure
+  // (e.g. not eligible yet, already reviewed) — ReviewForm.jsx awaits this
+  // and surfaces the message rather than assuming success.
+  const addReview = async (productId, { rating, comment }) => {
+    await createReviewAPI(productId, { rating, comment });
+    await refreshProductReviews(productId);
   };
 
+  // Phase 1 / Step 7 (Notifications): optimistic update + fire-and-forget
+  // API call, mirroring toggleWishlist's pattern above — a failed request
+  // just leaves the optimistic state until the next 30s poll reconciles it,
+  // rather than blocking the UI on the round trip. Guarded on already-read
+  // so clicking a read notification in the list doesn't double-decrement
+  // the unread count.
   const markNotificationRead = (id) => {
+    const target = notifications.find((n) => n.id === id);
+    if (!target || target.isRead) return;
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    setUnreadNotifCount((prev) => Math.max(0, prev - 1));
+    markNotificationReadAPI(id).catch(() => {
+      // leave optimistic state; next poll reconciles
+    });
   };
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadNotifCount(0);
+    markAllNotificationsReadAPI().catch(() => {
+      // leave optimistic state; next poll reconciles
+    });
   };
 
   const handleNotificationClick = (notification) => {
@@ -178,7 +329,8 @@ function BuyerShell({ onLogout }) {
             }}
             isWishlisted={wishlistIds.includes(selectedProduct?.id)}
             onToggleWishlist={() => toggleWishlist(selectedProduct?.id)}
-            reviews={reviews}
+            reviews={productReviews}
+            reviewsLoading={productReviewsLoading}
             onAddReview={addReview}
             customerName={customerName}
             onMessageFarmer={openMessages}
@@ -204,6 +356,7 @@ function BuyerShell({ onLogout }) {
             profile={profile}
             onUpdateProfile={updateProfile}
             addresses={addresses}
+            addressesLoading={addressesLoading}
             onAddAddress={addAddress}
             onUpdateAddress={updateAddress}
             onDeleteAddress={deleteAddress}
@@ -213,6 +366,7 @@ function BuyerShell({ onLogout }) {
       case 'wishlist':
         return (
           <WishlistPage
+            products={wishlistProducts}
             wishlistIds={wishlistIds}
             onToggleWishlist={toggleWishlist}
             onAdd={addItem}

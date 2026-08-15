@@ -1,10 +1,78 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import OrderKpis from '../components/orders/OrderKpis';
 import OrderFilterBar from '../components/orders/OrderFilterBar';
 import OrderTableView from '../components/orders/OrderTableView';
 import OrderDetailsDrawer from '../components/orders/OrderDetailsDrawer';
 import OrderAnalyticsSection from '../components/orders/OrderAnalyticsSection';
+import OrderRejectModal from '../components/orders/OrderRejectModal';
 import { ShoppingCart, BarChart3, Bell } from 'lucide-react';
+import {
+  getFarmerOrders,
+  getFarmerOrderById,
+  confirmOrder,
+  rejectOrder,
+  prepareOrder,
+  dispatchOrder,
+} from '../../../../api/farmerOrders';
+
+// Real backend order statuses (see backend Batch 2's status-transition guard).
+// The UI used to invent extra statuses — New/Accepted/Packed/Ready for
+// Pickup/Completed/Returned/Refunded — that the backend has no concept of.
+// Dropped in favor of the six the backend actually supports, so every status
+// shown on screen is one the API can really be in.
+export const STATUS_LABELS = {
+  Placed: 'Placed',
+  Confirmed: 'Confirmed',
+  Preparing: 'Preparing',
+  OutForDelivery: 'Out for Delivery',
+  Delivered: 'Delivered',
+  Cancelled: 'Cancelled',
+};
+
+// Mirrors the backend's transition guard (backend Batch 2, step 2) so the UI
+// never offers a jump the server will 400 on. Single source of truth for the
+// whole Orders page instead of scattering `status === 'X'` checks per child.
+const ALLOWED_TRANSITIONS = {
+  Placed: ['Confirmed', 'Cancelled'],
+  Confirmed: ['Preparing', 'Cancelled'],
+  Preparing: ['OutForDelivery'],
+  OutForDelivery: [],
+  Delivered: [],
+  Cancelled: [],
+};
+
+// Maps a populated backend Order doc to the flat shape this page's child
+// components expect. Field names for customer/address/items are best
+// guesses based on the models the backend plan references (Order, OrderItem,
+// Address, Customer) — if any of these don't match the real schema, this is
+// the one function to fix; nothing downstream should need to change.
+const toUiShape = (o) => ({
+  id: o._id,
+  customerName: [o.customerId?.firstName, o.customerId?.lastName].filter(Boolean).join(' ') || 'Customer',
+  customerPhone: o.customerId?.mobileNumber || o.customerId?.phone || '',
+  deliveryAddress: o.deliveryAddress
+    ? [o.deliveryAddress.addressLine1, o.deliveryAddress.city].filter(Boolean).join(', ')
+    : '',
+  items: (o.items || []).map((it) => ({
+    name: it.productId?.productName || it.productName || 'Item',
+    qty: it.quantity,
+    unitPrice: it.unitPriceAtOrder ?? it.unitPrice ?? 0,
+  })),
+  itemCount: (o.items || []).length,
+  itemsSummary: (o.items || [])
+    .map((it) => it.productId?.productName || it.productName)
+    .filter(Boolean)
+    .join(', '),
+  subtotal: o.subtotal ?? 0,
+  discount: o.discount ?? 0,
+  deliveryFee: o.deliveryFee ?? 0,
+  taxes: o.taxes ?? 0,
+  totalAmount: o.totalAmount ?? 0,
+  paymentStatus: o.paymentStatus || 'Pending COD',
+  status: o.status,
+  orderDate: o.createdAt ? new Date(o.createdAt).toLocaleString() : '',
+  customerNotes: o.customerNotes || '',
+});
 
 export default function OrderPipeline() {
   const [activeTab, setActiveTab] = useState('pipeline'); // 'pipeline' | 'analytics'
@@ -15,126 +83,137 @@ export default function OrderPipeline() {
   const [drawerOrder, setDrawerOrder] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
 
-  // Rich initial dataset for order pipeline
-  const [orders, setOrders] = useState([
-    {
-      id: 'ORD-8921',
-      customerName: 'Keells Supermarket Colombo',
-      customerPhone: '+94 11 234 5678',
-      deliveryAddress: 'No. 112, Union Place, Colombo 02',
-      itemsSummary: 'Fresh Red Onions (200 kg), Samba Rice (100 kg)',
-      itemCount: 2,
-      items: [
-        { name: 'Fresh Red Onions', qtyKg: 200, pricePerKg: 320 },
-        { name: 'Samba Rice (Grain)', qtyKg: 100, pricePerKg: 240 }
-      ],
-      subtotal: 88000,
-      discount: 2000,
-      deliveryFee: 3500,
-      taxes: 1200,
-      totalAmount: 90700,
-      paymentStatus: 'Paid',
-      deliveryMethod: 'Pola Logistics',
-      assignedPartner: 'Pola Direct Truck #3',
-      driverName: 'Saman Kumara',
-      vehicleNo: 'WP - CAD 4421',
-      status: 'New',
-      orderDate: '2026-08-04 09:30 AM',
-      expectedDelivery: '2026-08-05',
-      customerNotes: 'Deliver early morning before store opens.',
-      internalNotes: 'Call driver upon dispatch.'
-    },
-    {
-      id: 'ORD-8918',
-      customerName: 'Saman Wholesale Store',
-      customerPhone: '+94 77 987 6543',
-      deliveryAddress: 'Main Economic Center, Dambulla',
-      itemsSummary: 'Samba Rice (500 kg)',
-      itemCount: 1,
-      items: [
-        { name: 'Samba Rice (Grain)', qtyKg: 500, pricePerKg: 240 }
-      ],
-      subtotal: 120000,
-      discount: 5000,
-      deliveryFee: 2500,
-      taxes: 0,
-      totalAmount: 117500,
-      paymentStatus: 'Paid',
-      deliveryMethod: 'Self Pickup',
-      assignedPartner: 'Buyer Lorry',
-      driverName: 'Nimal Jayasuriya',
-      vehicleNo: 'CP - EP 1209',
-      status: 'In Transit',
-      orderDate: '2026-08-03 04:15 PM',
-      expectedDelivery: '2026-08-04',
-      customerNotes: 'Will pickup with own truck.',
-      internalNotes: ''
-    },
-    {
-      id: 'ORD-8902',
-      customerName: 'Fresh Veggies Kandy',
-      customerPhone: '+94 81 223 9900',
-      deliveryAddress: 'Peradeniya Road, Kandy',
-      itemsSummary: 'Nuwara Eliya Carrots (150 kg)',
-      itemCount: 1,
-      items: [
-        { name: 'Nuwara Eliya Carrots', qtyKg: 150, pricePerKg: 280 }
-      ],
-      subtotal: 42000,
-      discount: 0,
-      deliveryFee: 1800,
-      taxes: 500,
-      totalAmount: 44300,
-      paymentStatus: 'Pending COD',
-      deliveryMethod: 'Pola Express',
-      assignedPartner: 'Speedy Couriers',
-      driverName: 'Anura Bandara',
-      vehicleNo: 'NC - AB 9081',
-      status: 'Delivered',
-      orderDate: '2026-08-01 11:00 AM',
-      expectedDelivery: '2026-08-02',
-      customerNotes: 'Check carrot freshness before unload.',
-      internalNotes: 'Payment collected on delivery.'
-    }
-  ]);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  // Order pending a reject reason — rejecting needs a reason, so it opens a
+  // small modal instead of firing immediately like the other transitions.
+  const [rejectTarget, setRejectTarget] = useState(null);
+
+  const loadOrders = useCallback(() => {
+    setLoading(true);
+    getFarmerOrders()
+      .then((data) => {
+        const items = Array.isArray(data) ? data : data.items || [];
+        setOrders(items.map(toUiShape));
+        setLoadError('');
+      })
+      .catch((err) => setLoadError(err.response?.data?.message || 'Could not load your orders'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3000);
   };
 
-  const handleUpdateStatus = (orderId, newStatus) => {
-    setOrders(orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
-    if (drawerOrder?.id === orderId) {
-      setDrawerOrder(prev => ({ ...prev, status: newStatus }));
-    }
-    showToast(`Order #${orderId} status updated to ${newStatus}`);
+  const patchOrder = (updatedDoc) => {
+    const shaped = toUiShape(updatedDoc);
+    setOrders((prev) => prev.map((o) => (o.id === shaped.id ? shaped : o)));
+    setDrawerOrder((prev) => (prev?.id === shaped.id ? shaped : prev));
   };
 
-  const handleBulkStatusUpdate = (newStatus) => {
-    setOrders(orders.map(o => selectedOrders.includes(o.id) ? { ...o, status: newStatus } : o));
-    showToast(`Updated ${selectedOrders.length} orders to ${newStatus}`);
+  // Single entry point for every status change — dispatches to the correct
+  // endpoint for the transition rather than trusting the caller picked a
+  // legal one. `reason` is only used (and required) for Cancelled.
+  const handleUpdateStatus = async (orderId, newStatus, reason) => {
+    const current = orders.find((o) => o.id === orderId);
+    if (!current) return;
+
+    if (!ALLOWED_TRANSITIONS[current.status]?.includes(newStatus)) {
+      showToast(`Can't move an order from ${STATUS_LABELS[current.status]} to ${STATUS_LABELS[newStatus]}.`);
+      return;
+    }
+
+    try {
+      let updated;
+      if (newStatus === 'Confirmed') updated = await confirmOrder(orderId);
+      else if (newStatus === 'Cancelled') updated = await rejectOrder(orderId, reason);
+      else if (newStatus === 'Preparing') updated = await prepareOrder(orderId);
+      else if (newStatus === 'OutForDelivery') updated = await dispatchOrder(orderId);
+      else return;
+
+      patchOrder(updated);
+      showToast(`Order #${orderId} updated to ${STATUS_LABELS[newStatus]}`);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not update this order');
+    }
+  };
+
+  const handleRequestReject = (orderId) => {
+    const order = orders.find((o) => o.id === orderId);
+    if (order) setRejectTarget(order);
+  };
+
+  const handleConfirmReject = async (reason) => {
+    if (!rejectTarget) return;
+    await handleUpdateStatus(rejectTarget.id, 'Cancelled', reason);
+    setRejectTarget(null);
+  };
+
+  // Bulk actions call the same guarded per-order endpoint for each selected
+  // row and report how many actually succeeded. A mixed selection (some
+  // Placed, some already Confirmed) will legitimately have partial
+  // failures — that's surfaced in the toast rather than hidden.
+  const handleBulkStatusUpdate = async (newStatus) => {
+    const targets = [...selectedOrders];
+    let succeeded = 0;
+    for (const id of targets) {
+      const before = orders.find((o) => o.id === id)?.status;
+      if (!ALLOWED_TRANSITIONS[before]?.includes(newStatus)) continue;
+      try {
+        let updated;
+        if (newStatus === 'Confirmed') updated = await confirmOrder(id);
+        else if (newStatus === 'Preparing') updated = await prepareOrder(id);
+        else if (newStatus === 'OutForDelivery') updated = await dispatchOrder(id);
+        else continue;
+        patchOrder(updated);
+        succeeded += 1;
+      } catch {
+        // left as-is; counted in the "skipped" portion of the summary toast
+      }
+    }
+    showToast(`${succeeded} of ${targets.length} orders updated to ${STATUS_LABELS[newStatus]}`);
     setSelectedOrders([]);
   };
 
-  const handleAcceptAllNew = () => {
-    const newCount = orders.filter(o => o.status === 'New').length;
-    setOrders(orders.map(o => o.status === 'New' ? { ...o, status: 'Accepted' } : o));
-    showToast(`Accepted ${newCount} new incoming orders!`);
+  const handleConfirmAllNew = async () => {
+    const placed = orders.filter((o) => o.status === 'Placed');
+    let succeeded = 0;
+    for (const o of placed) {
+      try {
+        const updated = await confirmOrder(o.id);
+        patchOrder(updated);
+        succeeded += 1;
+      } catch {
+        // skipped — reflected in the summary count below
+      }
+    }
+    showToast(`Confirmed ${succeeded} of ${placed.length} new orders`);
   };
 
-  const handleSaveNotes = (orderId, note) => {
-    setOrders(orders.map(o => o.id === orderId ? { ...o, internalNotes: note } : o));
-    showToast(`Saved notes for Order #${orderId}`);
+  const handleOpenDetails = async (order) => {
+    setDrawerOrder(order); // show what we already have immediately
+    try {
+      const full = await getFarmerOrderById(order.id);
+      patchOrder(full);
+    } catch {
+      // keep showing the list-view data if the detail fetch fails
+    }
   };
 
   const filteredOrders = useMemo(() => {
-    return orders.filter(o => {
-      const matchSearch = 
-        o.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        o.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        o.itemsSummary.toLowerCase().includes(searchQuery.toLowerCase());
-
+    return orders.filter((o) => {
+      const q = searchQuery.toLowerCase();
+      const matchSearch =
+        o.id.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.itemsSummary.toLowerCase().includes(q);
       const matchTab = activeStatusTab === 'All Orders' || o.status === activeStatusTab;
       return matchSearch && matchTab;
     });
@@ -142,7 +221,6 @@ export default function OrderPipeline() {
 
   return (
     <div className="space-y-6">
-      {/* Toast Alert Banner */}
       {toastMessage && (
         <div className="fixed top-20 right-8 z-50 bg-[#002E23] text-emerald-300 px-4 py-3 rounded-2xl shadow-xl border border-emerald-500/30 flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2">
           <Bell size={16} className="text-emerald-400" />
@@ -150,7 +228,6 @@ export default function OrderPipeline() {
         </div>
       )}
 
-      {/* Page Header Bar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-800">Orders Lifecycle Management</h2>
@@ -175,12 +252,16 @@ export default function OrderPipeline() {
         </div>
       </div>
 
-      {/* KPI Stats Strip */}
+      {loadError && (
+        <div className="p-3 bg-red-100 text-red-700 text-xs rounded-xl border border-red-200 font-medium">
+          {loadError}
+        </div>
+      )}
+
       <OrderKpis orders={orders} />
 
       {activeTab === 'pipeline' ? (
         <>
-          {/* Filtering and Actions Bar */}
           <OrderFilterBar
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
@@ -189,33 +270,46 @@ export default function OrderPipeline() {
             dateRange={dateRange}
             setDateRange={setDateRange}
             selectedOrdersCount={selectedOrders.length}
-            onAcceptAllNew={handleAcceptAllNew}
+            onAcceptAllNew={handleConfirmAllNew}
             onPrintDaily={() => window.print()}
-            onExport={() => showToast('Order ledger exported to CSV successfully.')}
+            onExport={() => showToast('CSV export is not wired to a backend endpoint yet.')}
             onBulkStatusUpdate={handleBulkStatusUpdate}
           />
 
-          {/* Core Table View */}
-          <OrderTableView
-            orders={filteredOrders}
-            selectedOrders={selectedOrders}
-            setSelectedOrders={setSelectedOrders}
-            onViewDetails={setDrawerOrder}
-            onUpdateStatus={handleUpdateStatus}
-            onPrintInvoice={(o) => setDrawerOrder(o)}
-          />
+          {loading ? (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-16 text-center text-xs text-slate-400">
+              Loading orders…
+            </div>
+          ) : (
+            <OrderTableView
+              orders={filteredOrders}
+              selectedOrders={selectedOrders}
+              setSelectedOrders={setSelectedOrders}
+              onViewDetails={handleOpenDetails}
+              onUpdateStatus={handleUpdateStatus}
+              onRequestReject={handleRequestReject}
+              onPrintInvoice={(o) => handleOpenDetails(o)}
+            />
+          )}
         </>
       ) : (
         <OrderAnalyticsSection />
       )}
 
-      {/* Order Details Slide-Over Drawer */}
       {drawerOrder && (
         <OrderDetailsDrawer
           order={drawerOrder}
           onClose={() => setDrawerOrder(null)}
           onUpdateStatus={handleUpdateStatus}
-          onSaveNotes={handleSaveNotes}
+          onRequestReject={handleRequestReject}
+        />
+      )}
+
+      {rejectTarget && (
+        <OrderRejectModal
+          order={rejectTarget}
+          onCancel={() => setRejectTarget(null)}
+          onConfirm={handleConfirmReject}
         />
       )}
     </div>

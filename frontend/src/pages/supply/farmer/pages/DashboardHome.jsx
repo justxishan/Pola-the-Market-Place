@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useContext } from 'react';
+import { AuthContext } from '../../../../context/AuthContext';
 import WelcomeHero from '../components/WelcomeHero';
 import KpiOverview from '../components/KpiOverview';
 import SalesAnalyticsChart from '../components/SalesAnalyticsChart';
@@ -15,14 +16,27 @@ import PerformanceInsights from '../components/PerformanceInsights';
 import UpcomingCalendar from '../components/UpcomingCalendar';
 import FloatingAiAssistant from '../components/FloatingAiAssistant';
 
+// Batch 7 (Frontend Wiring Plan) — final glue pass. Every widget below was
+// already wired in an earlier batch (KpiOverview/SalesAnalyticsChart/
+// OrderStatusChart/TopSellingProducts in Batch 6, InventoryAlerts in Batch 2)
+// except the four touched in this batch: WelcomeHero (real farmer name),
+// RecentOrdersTable, ActivityTimeline, and the compact NotificationsCenter
+// widget (distinct from the full-page one under components/notifications/,
+// wired in Batch 4). QuickActionsGrid and UpcomingCalendar are pure
+// navigation/static widgets with no backing model in the batched backend
+// plan — left as-is. WeatherWidget, MarketPriceWidget, PerformanceInsights,
+// and FloatingAiAssistant are explicitly out of scope (step 7 of this
+// batch) — none of them have a backend counterpart.
 export default function DashboardHome({ onNavigate }) {
+  const { user } = useContext(AuthContext);
+
   return (
     <div className="space-y-6">
       {/* Hero Welcome Banner */}
-      <WelcomeHero 
-        farmerName="Janaka" 
-        onAddListing={() => onNavigate && onNavigate('products')} 
-        onNavigate={onNavigate} 
+      <WelcomeHero
+        farmerName={user?.firstName || 'Farmer'}
+        onAddListing={() => onNavigate && onNavigate('products')}
+        onNavigate={onNavigate}
       />
 
       {/* KPI Stats Overview Bar */}

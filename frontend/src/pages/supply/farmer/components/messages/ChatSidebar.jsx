@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Pin, Archive, MessageSquare, CheckCheck, X } from 'lucide-react';
+import { Search, Pin, MessageSquare, X } from 'lucide-react';
 
 export default function ChatSidebar({
   conversations,
@@ -20,7 +20,7 @@ export default function ChatSidebar({
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Search buyer, order #, or location..."
+            placeholder="Search buyer or product..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
@@ -60,7 +60,6 @@ export default function ChatSidebar({
         ) : (
           conversations.map((conv) => {
             const isActive = conv.id === activeId;
-            const lastMsg = conv.messages[conv.messages.length - 1];
 
             return (
               <button
@@ -70,15 +69,8 @@ export default function ChatSidebar({
                   isActive ? 'bg-emerald-50/70 border-l-4 border-emerald-600' : 'hover:bg-white'
                 }`}
               >
-                <div className="relative shrink-0">
-                  <img
-                    src={conv.customer.avatar}
-                    alt={conv.customer.name}
-                    className="w-10 h-10 rounded-full object-cover border border-slate-200"
-                  />
-                  {conv.online && (
-                    <span className="w-3 h-3 bg-emerald-500 rounded-full border-2 border-white absolute bottom-0 right-0"></span>
-                  )}
+                <div className="w-10 h-10 rounded-full bg-[#00875A] text-white flex items-center justify-center font-bold text-xs shrink-0 border border-emerald-700/20">
+                  {conv.customer.initials}
                 </div>
 
                 <div className="flex-1 min-w-0">
@@ -87,22 +79,24 @@ export default function ChatSidebar({
                       {conv.customer.name}
                     </span>
                     <span className="text-[10px] text-slate-400 shrink-0">
-                      {lastMsg?.timestamp || ''}
+                      {conv.lastMessageTimestamp}
                     </span>
                   </div>
 
                   <p className="text-[11px] text-slate-500 truncate">
-                    {lastMsg?.text || 'No messages yet'}
+                    {conv.lastMessagePreview}
                   </p>
 
                   <div className="flex items-center gap-1.5 mt-1.5">
-                    <span className="px-1.5 py-0.5 bg-slate-200/60 rounded text-[9px] font-mono text-slate-600 font-bold">
-                      {conv.orderRef}
-                    </span>
+                    {conv.productName && (
+                      <span className="px-1.5 py-0.5 bg-slate-200/60 rounded text-[9px] font-bold text-slate-600 truncate max-w-[100px]">
+                        {conv.productName}
+                      </span>
+                    )}
                     {conv.pinned && <Pin size={10} className="text-amber-500 fill-amber-500" />}
-                    {conv.unread > 0 && (
+                    {conv.unreadCount > 0 && (
                       <span className="ml-auto bg-emerald-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full">
-                        {conv.unread}
+                        {conv.unreadCount}
                       </span>
                     )}
                   </div>

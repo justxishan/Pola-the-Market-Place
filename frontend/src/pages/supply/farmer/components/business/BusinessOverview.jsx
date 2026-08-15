@@ -1,15 +1,59 @@
-import React from 'react';
-import { TrendingUp, TrendingDown, DollarSign, Package, Users, ShoppingBag, HelpCircle } from 'lucide-react';
 
-export function BusinessOverview() {
-  const kpis = [
-    { title: 'Total Revenue', value: 'LKR 4,250,000', trend: '+14.2%', isPositive: true, icon: DollarSign, sub: 'vs last month' },
-    { title: 'Net Profit', value: 'LKR 840,000', trend: '+8.1%', isPositive: true, icon: TrendingUp, sub: 'After Dambulla Hub fees' },
-    { title: 'Orders Completed', value: '342', trend: '-2.4%', isPositive: false, icon: ShoppingBag, sub: 'Dispatched successfully' },
-    { title: 'Avg Order Value', value: 'LKR 12,420', trend: '+18.5%', isPositive: true, icon: Package, sub: 'Per wholesale cart' },
-    { title: 'Returning Buyers', value: '68%', trend: '+4.0%', isPositive: true, icon: Users, sub: 'Loyalty rate' },
-    { title: 'Pending Payouts', value: 'LKR 320,000', trend: 'Processing', isPositive: true, icon: DollarSign, sub: 'Expected in 2 days' },
-  ];
+import React, { useState, useEffect } from 'react';
+import { TrendingUp, DollarSign, Package, Users, ShoppingBag, HelpCircle, Star } from 'lucide-react';
+import { fetchAnalyticsOverview } from '../../../../../api/analytics';
+
+const formatLKR = (n) => `LKR ${Number(n || 0).toLocaleString()}`;
+
+// Batch 6 (Frontend Wiring Plan) — wired to GET /farmers/analytics/overview
+// (backend Batch 7). Dropped from the old mock: "Net Profit" (nothing in
+// the backend models fees/costs, so there's no profit figure to compute —
+// only gross revenue) and "Pending Payouts" (no payout backend yet, see
+// BusinessPayouts.jsx). "Returning Buyers %" is also dropped here rather
+// than pulled in from a second endpoint — it already has a real home in
+// KpiOverview.jsx; duplicating the call here just to fill a 6th card isn't
+// worth it. Every trend badge ("+14.2%" etc.) is gone too: getOverview
+// takes no date range, so there's no prior-period figure to diff against.
+export function BusinessOverview({ refreshKey }) {
+  const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    fetchAnalyticsOverview()
+      .then(setOverview)
+      .catch((err) => setError(err.response?.data?.message || 'Could not load business overview'))
+      .finally(() => setLoading(false));
+  }, [refreshKey]);
+
+  const kpis = overview ? [
+    { title: 'Total Revenue', value: formatLKR(overview.totalRevenue), icon: DollarSign, sub: 'From delivered orders' },
+    { title: 'Orders Delivered', value: `${overview.totalOrders}`, icon: ShoppingBag, sub: `${overview.pendingOrdersCount} pending` },
+    { title: 'Avg Order Value', value: formatLKR(overview.averageOrderValue), icon: Package, sub: 'Per delivered order' },
+    { title: 'Active Products', value: `${overview.activeProductCount}`, icon: TrendingUp, sub: `${overview.totalProductCount} listed total` },
+    { title: 'Low Stock Items', value: `${overview.lowStockCount}`, icon: Users, sub: overview.lowStockCount > 0 ? 'Re-stock recommended' : 'Stock levels healthy' },
+    { title: 'Average Rating', value: `${overview.averageRating.toFixed(1)} / 5.0`, icon: Star, sub: 'Across all products' },
+  ] : [];
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="bg-white/90 rounded-2xl p-5 border border-slate-200/80 shadow-sm h-32 animate-pulse" />
+        ))}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium">
+        {error}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -22,14 +66,6 @@ export function BusinessOverview() {
                 <div className="p-2.5 bg-slate-50 rounded-xl group-hover:bg-emerald-50 transition">
                   <Icon size={18} className="text-slate-600 group-hover:text-emerald-700" />
                 </div>
-                <span className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 ${
-                  kpi.trend === 'Processing' ? 'bg-blue-50 text-blue-700' :
-                  kpi.isPositive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                }`}>
-                  {kpi.isPositive && kpi.trend !== 'Processing' && <TrendingUp size={10} />}
-                  {!kpi.isPositive && kpi.trend !== 'Processing' && <TrendingDown size={10} />}
-                  {kpi.trend}
-                </span>
               </div>
               <div>
                 <h3 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">{kpi.title}</h3>

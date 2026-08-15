@@ -9,6 +9,9 @@ import NotificationClearModal from './NotificationClearModal';
 
 export default function NotificationsCenter({ onNavigate }) {
   const {
+    loading,
+    loadError,
+    reloadNotifications,
     selectedTab,
     setSelectedTab,
     searchQuery,
@@ -51,42 +54,64 @@ export default function NotificationsCenter({ onNavigate }) {
         </div>
       )}
 
-      {/* KPI Cards */}
-      <NotificationKpis stats={stats} />
+      {/* Batch 4 (Frontend Wiring Plan) — load error banner, same pattern as
+          ProductsCatalog.jsx's loadError. */}
+      {loadError && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button
+            onClick={reloadNotifications}
+            className="font-bold underline shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
-      {/* Filter and Search Bar */}
-      <NotificationFilterBar
-        selectedTab={selectedTab}
-        setSelectedTab={setSelectedTab}
-        categoryCounts={categoryCounts}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        statusFilter={statusFilter}
-        setStatusFilter={setStatusFilter}
-        priorityFilter={priorityFilter}
-        setPriorityFilter={setPriorityFilter}
-        selectedIds={selectedIds}
-        handleBulkMarkRead={handleBulkMarkRead}
-        handleBulkArchive={handleBulkArchive}
-        handleBulkDelete={handleBulkDelete}
-        handleResetFilters={handleResetFilters}
-      />
+      {loading ? (
+        <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 p-12 text-center text-xs text-slate-400 shadow-sm">
+          Loading notifications…
+        </div>
+      ) : (
+        <>
+          {/* KPI Cards */}
+          <NotificationKpis stats={stats} />
 
-      {/* Notification Cards List */}
-      <NotificationList
-        filteredNotifications={filteredNotifications}
-        selectedIds={selectedIds}
-        handleToggleSelectAll={handleToggleSelectAll}
-        handleMarkAllAsRead={handleMarkAllAsRead}
-        handleResetFilters={handleResetFilters}
-        handleToggleSelect={handleToggleSelect}
-        setActiveNotification={setActiveNotification}
-        activeMenuId={activeMenuId}
-        setActiveMenuId={setActiveMenuId}
-        handleMarkAsRead={handleMarkAsRead}
-        handleArchive={handleArchive}
-        handleDelete={handleDelete}
-      />
+          {/* Filter and Search Bar */}
+          <NotificationFilterBar
+            selectedTab={selectedTab}
+            setSelectedTab={setSelectedTab}
+            categoryCounts={categoryCounts}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            priorityFilter={priorityFilter}
+            setPriorityFilter={setPriorityFilter}
+            selectedIds={selectedIds}
+            handleBulkMarkRead={handleBulkMarkRead}
+            handleBulkArchive={handleBulkArchive}
+            handleBulkDelete={handleBulkDelete}
+            handleResetFilters={handleResetFilters}
+          />
+
+          {/* Notification Cards List */}
+          <NotificationList
+            filteredNotifications={filteredNotifications}
+            selectedIds={selectedIds}
+            handleToggleSelectAll={handleToggleSelectAll}
+            handleMarkAllAsRead={handleMarkAllAsRead}
+            handleResetFilters={handleResetFilters}
+            handleToggleSelect={handleToggleSelect}
+            setActiveNotification={setActiveNotification}
+            activeMenuId={activeMenuId}
+            setActiveMenuId={setActiveMenuId}
+            handleMarkAsRead={handleMarkAsRead}
+            handleArchive={handleArchive}
+            handleDelete={handleDelete}
+          />
+        </>
+      )}
 
       {/* Slide-over Details Drawer */}
       <NotificationDetailsDrawer

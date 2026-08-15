@@ -52,6 +52,19 @@ exports.verifyOTP = async (userId, plainOtp, type = 'EMAIL_VERIFICATION') => {
     throw new Error('OTP expired or not found. Please request a new one.');
   }
 
+  // BUG FIX: don't rely solely on MongoDB's TTL index (`expires: 0` on
+  // OTP.expiresAt in models/OTP.js) to enforce expiry. MongoDB's TTL
+  // background sweep runs on its own interval (roughly every 60 seconds)
+  // and the docs are explicit that deletion is not guaranteed to happen the
+  // instant a document expires — so an OTP that has technically expired can
+  // still exist (and still verify successfully) for up to that window.
+  // Checking the timestamp explicitly closes that gap regardless of when
+  // Mongo's background sweep actually runs.
+  if (otpRecord.expiresAt.getTime() < Date.now()) {
+    await OTP.deleteOne({ _id: otpRecord._id });
+    throw new Error('OTP expired or not found. Please request a new one.');
+  }
+
   if (otpRecord.retryCount >= MAX_RETRIES) {
     await OTP.deleteOne({ _id: otpRecord._id });
     throw new Error('Maximum verification attempts exceeded. Please request a new OTP.');
@@ -64,7 +77,7 @@ exports.verifyOTP = async (userId, plainOtp, type = 'EMAIL_VERIFICATION') => {
     // Increment retry count
     otpRecord.retryCount += 1;
     await otpRecord.save();
-    
+
     const attemptsLeft = MAX_RETRIES - otpRecord.retryCount;
     throw new Error(`Invalid OTP. You have ${attemptsLeft} attempts remaining.`);
   }

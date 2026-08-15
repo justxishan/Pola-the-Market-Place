@@ -63,7 +63,15 @@ export default function useAuthForm(initialState, endpoint) {
       }
 
       loginState(res.data.user, res.data.token);
-      navigate('/'); 
+      // BUG FIX: setLoading(false) was missing on this path — it was only
+      // ever reset inside the catch block below, so after a *successful*
+      // login/register the submit button stayed disabled/showing
+      // "loading…" forever. navigate('/') usually unmounts the form right
+      // after, which masked this in normal use, but it's one render away
+      // from a stuck button (e.g. if navigation is ever deferred, or a
+      // future caller reuses this hook without an immediate redirect).
+      setLoading(false);
+      navigate('/');
       return res.data.user;
     } catch (err) {
       // IMPROVED ERROR HANDLING

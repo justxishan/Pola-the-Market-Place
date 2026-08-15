@@ -5,8 +5,16 @@ import { formatLKR, orderStatusStages, cancellableOrderStatuses } from '../../..
 import CancelOrderModal from '../components/orders/CancelOrderModal';
 
 export default function OrderHistory({ onOpenOrder, onNavigateShop, onOpenProduct = () => {} }) {
-  const { orders, cancelOrder } = useContext(CartContext);
+  const { orders, ordersLoading, cancelOrder } = useContext(CartContext);
   const [cancellingOrder, setCancellingOrder] = useState(null);
+
+  if (ordersLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center text-center py-24 gap-3 text-slate-400">
+        <p className="text-sm font-medium">Loading your orders…</p>
+      </div>
+    );
+  }
 
   if (orders.length === 0) {
     return (
@@ -42,7 +50,7 @@ export default function OrderHistory({ onOpenOrder, onNavigateShop, onOpenProduc
                 className="w-full flex items-center justify-between text-left"
               >
                 <div>
-                  <p className="text-sm font-bold text-slate-800">{order.id}</p>
+                  <p className="text-sm font-bold text-slate-800">{order.displayCode}</p>
                   <p className="text-xs text-slate-500">
                     {order.lines.length} item{order.lines.length > 1 ? 's' : ''} · {formatLKR(order.total)}
                   </p>
@@ -95,8 +103,11 @@ export default function OrderHistory({ onOpenOrder, onNavigateShop, onOpenProduc
         <CancelOrderModal
           order={cancellingOrder}
           onClose={() => setCancellingOrder(null)}
-          onConfirm={(reason) => {
-            cancelOrder(cancellingOrder.id, reason);
+          onConfirm={async (reason) => {
+            // Throwing here (e.g. order moved past "cancellable" server-side
+            // between page load and click) leaves the modal open to show the
+            // error — see CancelOrderModal.jsx.
+            await cancelOrder(cancellingOrder.id, reason);
             setCancellingOrder(null);
           }}
         />

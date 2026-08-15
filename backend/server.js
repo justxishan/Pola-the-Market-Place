@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const path = require('path');
 require('dotenv').config();
 
 const connectDB = require('./config/db.js');
@@ -11,6 +12,8 @@ const orderRoutes = require('./routes/orderRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const farmerRoutes = require('./routes/farmerRoutes');
 const deliveryRoutes = require('./routes/deliveryRoutes');
+const customerRoutes = require('./routes/customerRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 const app = express();
 
@@ -26,6 +29,13 @@ app.use(cors({
 
 // 3. Payload Size Limiting (Protects against large payload attacks)
 app.use(express.json({ limit: '10kb' }));
+
+// Batch 4 — Serve locally-stored uploads (product images, verification
+// documents) at the same /uploads/... path prefix middlewares/upload.js
+// builds URLs with. Multipart upload bodies never pass through
+// express.json() above — multer parses those directly off the request
+// stream in each upload route.
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Connect Database
 connectDB();
@@ -51,6 +61,8 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/farmers', farmerRoutes);
 app.use('/api/delivery', deliveryRoutes);
+app.use('/api/customer', customerRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.get('/', (req, res) => {
   res.send('Pola Secure API is running...');

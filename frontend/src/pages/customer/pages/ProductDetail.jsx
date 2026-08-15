@@ -13,6 +13,10 @@ export default function ProductDetail({
   isWishlisted = false,
   onToggleWishlist = () => {},
   reviews = [],
+  // Phase 1 / Step 6 (Reviews): true while BuyerLayout's
+  // refreshProductReviews is in flight for this product — avoids a flash of
+  // "No reviews yet" before the real (possibly non-empty) list has loaded.
+  reviewsLoading = false,
   onAddReview = () => {},
   customerName = 'You',
   onMessageFarmer = () => {},
@@ -33,7 +37,10 @@ export default function ProductDetail({
   }
 
   const farm = farms.find((f) => f.id === product.farmId);
-  const productReviews = reviews.filter((r) => r.productId === product.id);
+  // `reviews` is already scoped to this product by BuyerLayout's
+  // refreshProductReviews (GET /products/:id/reviews) — no client-side
+  // filter needed against a global list anymore.
+  const productReviews = reviews;
   const alreadyReviewed = productReviews.some((r) => r.customerName === customerName);
   const isEligibleToReview = orders.some(
     (o) => o.status === 'delivered' && o.lines.some((l) => l.productId === product.id)
@@ -69,7 +76,7 @@ export default function ProductDetail({
             <h1 className="text-2xl font-black text-slate-900">{product.name}</h1>
             <div className="flex items-center gap-1.5 mt-1 text-sm text-slate-500">
               <Star size={14} className="text-amber-400 fill-amber-400" />
-              <span className="font-semibold text-slate-700">{product.rating}</span>
+              <span className="font-semibold text-slate-700">{Number(product.rating).toFixed(1)}</span>
               <span>· {product.stock} {product.unit} in stock</span>
               {productReviews.length > 0 && <span>· {productReviews.length} review{productReviews.length > 1 ? 's' : ''}</span>}
             </div>
@@ -141,7 +148,11 @@ export default function ProductDetail({
       {/* Reviews */}
       <div className="pt-4 border-t border-slate-200/80 space-y-4 max-w-2xl">
         <h2 className="text-lg font-black text-slate-900">Reviews</h2>
-        <ReviewList reviews={productReviews} />
+        {reviewsLoading ? (
+          <p className="text-sm text-slate-400 font-medium">Loading reviews…</p>
+        ) : (
+          <ReviewList reviews={productReviews} />
+        )}
         {isEligibleToReview && !alreadyReviewed && (
           <ReviewForm onSubmit={(data) => onAddReview(product.id, data)} />
         )}

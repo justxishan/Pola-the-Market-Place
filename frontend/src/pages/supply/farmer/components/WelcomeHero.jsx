@@ -1,6 +1,18 @@
 import React from 'react';
-import { PlusCircle, Sprout, TrendingUp, AlertTriangle, ArrowRight } from 'lucide-react';
+import { PlusCircle, Sprout, ArrowRight } from 'lucide-react';
 
+// Batch 7 (Frontend Wiring Plan) / step 1. `farmerName` now arrives as a
+// real prop from DashboardHome (pulled from AuthContext) — the "Janaka"
+// default here only ever shows for a split second before that prop lands,
+// or if this component is ever rendered standalone in a test/story.
+//
+// Also dropped: the fabricated pending-orders LKR amount, low-stock count,
+// and "Today Earnings" figures the old mock hardcoded. There's no
+// backend endpoint for a same-day-only breakdown, and KpiOverview
+// (wired in Batch 6, rendered immediately below this component on the
+// real dashboard) already shows the accurate all-time versions of the same
+// numbers — duplicating a second fetch here just to re-derive a "today"
+// slice the backend doesn't expose would be inventing data, not wiring it.
 export default function WelcomeHero({ farmerName = "Janaka", onAddListing, onNavigate }) {
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -26,18 +38,8 @@ export default function WelcomeHero({ farmerName = "Janaka", onAddListing, onNav
             {getGreeting()}, {farmerName}! 🌾
           </h1>
           <p className="text-emerald-100/90 text-sm leading-relaxed">
-            Here is your daily farm business status. You have <span className="font-bold text-white">LKR 48,000</span> in pending orders and <span className="font-bold text-amber-300">2 low stock items</span> requiring updates today.
+            Here's your daily farm business status — check your KPIs below for today's pending orders and stock levels.
           </p>
-
-          {/* Quick Stats Pill */}
-          <div className="pt-2 flex flex-wrap gap-4 text-xs font-medium text-emerald-200">
-            <div className="flex items-center gap-1.5 bg-emerald-950/40 px-3 py-1.5 rounded-lg border border-emerald-800/50">
-              <TrendingUp size={14} className="text-emerald-400" /> Today Earnings: <strong className="text-white">LKR 18,500</strong>
-            </div>
-            <div className="flex items-center gap-1.5 bg-emerald-950/40 px-3 py-1.5 rounded-lg border border-emerald-800/50">
-              <AlertTriangle size={14} className="text-amber-400" /> Pending Orders: <strong className="text-white">3 Orders</strong>
-            </div>
-          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 shrink-0">

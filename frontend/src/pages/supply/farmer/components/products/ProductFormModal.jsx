@@ -1,7 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { X, Sprout } from 'lucide-react';
+import { X, Sprout, Upload, Trash2, ImageOff } from 'lucide-react';
+import { uploadProductImages, deleteProductImage } from '../../../../../api/uploads';
+import { resolveAssetUrl } from '../../../../../api/axios';
 
-export default function ProductFormModal({ initialData, onClose, onSave }) {
+// Batch 3 (Frontend Wiring Plan) — File Uploads. Mirrors backend Batch 4.
+//
+// The image picker only works for products that already exist (the upload
+// endpoint is POST /products/:id/images — no id, no endpoint to call), so
+// per the plan's step 1 this is gated to edit-mode only for v1: a brand-new
+// product must be saved first, then re-opened for editing, before images
+// can be attached. That's a real UX gap, not hidden — see the notice shown
+// in create mode below instead of silently doing nothing.
+const ALLOWED_IMAGE_MIMETYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB — mirrors backend/middlewares/upload.js
+
+export default function ProductFormModal({ initialData, onClose, onSave, onImagesUpdated }) {
   const [formData, setFormData] = useState({
     id: '',
     name: '',
@@ -11,8 +24,22 @@ export default function ProductFormModal({ initialData, onClose, onSave }) {
     harvestDate: '',
     location: 'Dambulla',
     description: '',
-    status: 'Available'
+    status: 'Available',
+    // Batch 2 (frontend Inventory batch) / plan step 3. Left blank by
+    // default so an untouched field sends `undefined` (dropped from the
+    // JSON body) and the backend's own schema default (10) applies,
+    // instead of the form silently forcing every new product to 10.
+    lowStockThreshold: ''
   });
+
+  // Batch 3. Local mirror of the product's images, seeded from
+  // initialData and kept in sync as uploads/deletes succeed — this is the
+  // one piece of form state that talks to the network immediately instead
+  // of waiting for the form's own Save button, since there's no "pending"
+  // representation of a file upload to stash in formData.
+  const [images, setImages] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState('');
 
   useEffect(() => {
     if (initialData) {
@@ -25,8 +52,10 @@ export default function ProductFormModal({ initialData, onClose, onSave }) {
         harvestDate: initialData.harvestDate || '',
         location: initialData.location || 'Dambulla',
         description: initialData.description || '',
-        status: initialData.status || 'Available'
+        status: initialData.status || 'Available',
+        lowStockThreshold: initialData.lowStockThreshold ?? ''
       });
+      setImages(initialData.images || []);
     }
   }, [initialData]);
 
@@ -40,8 +69,59 @@ export default function ProductFormModal({ initialData, onClose, onSave }) {
       id: formData.id || Date.now().toString(),
       pricePerKg: Number(formData.pricePerKg),
       quantityKg: qty,
+      lowStockThreshold: formData.lowStockThreshold === '' ? undefined : Number(formData.lowStockThreshold),
       status
     });
+  };
+
+  // Client-side mirror of the backend's mimetype/size checks (Batch 4),
+  // so a rejected file surfaces instantly instead of after a round trip —
+  // the backend still enforces the same limits itself either way.
+  const validateFiles = (files) => {
+    for (const file of files) {
+      if (!ALLOWED_IMAGE_MIMETYPES.includes(file.type)) {
+        return `"${file.name}" is a ${file.type || 'unrecognized'} file — only JPEG, PNG, or WEBP images are allowed.`;
+      }
+      if (file.size > MAX_IMAGE_SIZE_BYTES) {
+        return `"${file.name}" is too large — images must be 5MB or smaller.`;
+      }
+    }
+    return '';
+  };
+
+  const handleImagePick = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = ''; // allow re-picking the same file after a failed attempt
+    if (files.length === 0) return;
+
+    const validationError = validateFiles(files);
+    if (validationError) {
+      setImageError(validationError);
+      return;
+    }
+
+    setImageError('');
+    setUploading(true);
+    try {
+      const updatedProduct = await uploadProductImages(formData.id, files);
+      setImages(updatedProduct.images);
+      onImagesUpdated?.(formData.id, updatedProduct.images);
+    } catch (err) {
+      setImageError(err.response?.data?.message || 'Failed to upload image');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteImage = async (imageUrl) => {
+    setImageError('');
+    try {
+      const updatedProduct = await deleteProductImage(formData.id, imageUrl);
+      setImages(updatedProduct.images);
+      onImagesUpdated?.(formData.id, updatedProduct.images);
+    } catch (err) {
+      setImageError(err.response?.data?.message || 'Failed to remove image');
+    }
   };
 
   return (
@@ -128,15 +208,82 @@ export default function ProductFormModal({ initialData, onClose, onSave }) {
             </div>
           </div>
 
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Farm Location</label>
-            <input
-              type="text" required
-              placeholder="e.g. Polonnaruwa / Dambulla"
-              value={formData.location}
-              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Farm Location</label>
+              <input
+                type="text" required
+                placeholder="e.g. Polonnaruwa / Dambulla"
+                value={formData.location}
+                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Low Stock Alert (kg)</label>
+              <input
+                type="number" min="0"
+                placeholder="10 (default)"
+                value={formData.lowStockThreshold}
+                onChange={(e) => setFormData({ ...formData, lowStockThreshold: e.target.value })}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+              <p className="text-[10px] text-slate-400 mt-1">You'll get an alert once stock drops to or below this.</p>
+            </div>
+          </div>
+
+          {/* Batch 3 — Photos section. Gated to edit mode; see note at the
+              top of this file for why brand-new products can't take images yet. */}
+          <div className="pt-1">
+            <label className="block font-semibold text-slate-700 mb-1">Crop Photos</label>
+            {!initialData ? (
+              <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                Save this listing first, then reopen it to add photos.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {images.length > 0 && (
+                  <div className="grid grid-cols-4 gap-2">
+                    {images.map((imageUrl) => (
+                      <div key={imageUrl} className="relative group aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                        <img
+                          src={resolveAssetUrl(imageUrl)}
+                          alt="Crop"
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteImage(imageUrl)}
+                          className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white"
+                          title="Remove photo"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-slate-200 hover:border-emerald-400 rounded-xl p-3 text-slate-500 hover:text-emerald-700 cursor-pointer transition text-[11px] font-semibold">
+                  <Upload size={14} />
+                  {uploading ? 'Uploading…' : 'Add photos (JPEG, PNG, WEBP — up to 5MB each)'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    disabled={uploading}
+                    onChange={handleImagePick}
+                    className="hidden"
+                  />
+                </label>
+
+                {imageError && (
+                  <p className="flex items-center gap-1.5 text-[11px] text-rose-600 font-medium">
+                    <ImageOff size={12} /> {imageError}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">

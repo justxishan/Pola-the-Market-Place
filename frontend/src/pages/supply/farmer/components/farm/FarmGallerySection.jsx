@@ -2,6 +2,26 @@
 import React from 'react';
 import { Upload, Image as ImageIcon, Trash2, Eye } from 'lucide-react';
 
+// Batch 3 (Frontend Wiring Plan) — File Uploads. Left on mock data
+// deliberately, per the plan's own instruction: "confirm which model it
+// actually targets before wiring... if there's no farm-gallery endpoint,
+// leave this on local state and flag the gap rather than silently wiring
+// it to the wrong endpoint."
+//
+// This component lives inside FarmHub.jsx's multi-farm dashboard, powered
+// by useFarmLogic.js's local mock `farms` array (id, name, district,
+// rating, totalOrders, etc.) — none of that exists on the backend. The
+// only real backend models here are a single Farmer profile per user
+// (models/Farmer.js, one document, no per-farm sub-entities) and
+// Product.images (per-listing photos, already wired in Batch 3 via
+// ProductFormModal.jsx / ProductGridView.jsx / ProductDetailModal.jsx).
+// There is no Farm model, no multi-farm support, and no farm-gallery
+// upload endpoint — wiring uploadProductImages/uploadVerificationDocument
+// in here would silently attach farm "media" to nothing.
+//
+// If this multi-farm gallery concept becomes real, it needs its own
+// backend batch (a Farm/FarmMedia model + upload route) before this
+// component can move off local state.
 export const FarmGallerySection = () => {
   const images = [
     { id: 1, title: "Green Chili Harvest Ready", category: "Crop Yield", date: "2026-07-28" },

@@ -1,6 +1,12 @@
-import React from 'react';
-import { Clock, Building2, CheckCircle2 } from 'lucide-react';
 
+import React from 'react';
+import { Clock, Building2, CheckCircle2, Info } from 'lucide-react';
+
+// Batch 6 (Frontend Wiring Plan) — left on mock data on purpose. The
+// backend batched plan has no payout model, endpoints, or bank-account
+// concept anywhere (Batches 1–7) — there's nothing to wire this to yet.
+// Flagged with a banner rather than silently shipping fake numbers as if
+// they were real.
 export function BusinessPayouts() {
   const payouts = [
     { id: 'PO-9921', date: 'Aug 04, 2026', amount: 'LKR 125,000', status: 'Processing', bank: 'BOC •••• 4492' },
@@ -9,7 +15,12 @@ export function BusinessPayouts() {
   ];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in slide-in-from-bottom-2 duration-300">
+    <div className="space-y-4 animate-in slide-in-from-bottom-2 duration-300">
+      <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl font-medium flex items-center gap-2">
+        <Info size={14} className="shrink-0" />
+        Payouts aren't backed by real data yet — the figures below are placeholders until a payout system exists.
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-1 space-y-4">
         <div className="bg-[#002E23] rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
           <div className="absolute top-0 right-0 p-8 opacity-10">
@@ -77,6 +88,7 @@ export function BusinessPayouts() {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -1,22 +1,58 @@
-import React, { useContext, useMemo, useState } from 'react';
-import { ArrowLeft, PackageCheck, MapPin, CreditCard, MessageCircle, XCircle } from 'lucide-react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, PackageCheck, MapPin, CreditCard, MessageCircle, XCircle, Split } from 'lucide-react';
 import { CartContext } from '../../../context/CartContext';
 import { formatLKR, orderStatusStages, farms, cancellableOrderStatuses } from '../../../data/marketplaceMockData';
 import OrderStatusTimeline from '../components/OrderStatusTimeline';
 import CancelOrderModal from '../components/orders/CancelOrderModal';
+import { fetchOrderById } from '../../../api/products';
+import { normalizeOrder } from '../../../utils/normalizeOrder';
 
-export default function OrderTracking({ order, onBack, onMessageFarmer = () => {} }) {
-  const { advanceOrderStatus, cancelOrder } = useContext(CartContext);
+// `initialOrder` is whatever OrderHistory/Checkout already had in hand
+// (from GET /orders/mine or the just-placed order) — shown immediately so
+// the page isn't blank, then replaced with a fresh GET /orders/:id fetch so
+// status reflects the current DB state rather than a possibly-stale list
+// snapshot. Previously this view relied entirely on CartContext's session
+// state, which is why the "(Demo) Simulate next status update" button
+// existed in the first place — that's removed here since status now comes
+// from the server.
+export default function OrderTracking({ order: initialOrder, onBack, onMessageFarmer = () => {} }) {
+  const { cancelOrder } = useContext(CartContext);
+  const [order, setOrder] = useState(initialOrder);
   const [cancelling, setCancelling] = useState(false);
+
+  useEffect(() => {
+    setOrder(initialOrder);
+    if (!initialOrder?.id) return;
+    let cancelled = false;
+    fetchOrderById(initialOrder.id)
+      .then((raw) => {
+        if (!cancelled) setOrder(normalizeOrder(raw));
+      })
+      .catch(() => {
+        // Keep showing the initial order if the refresh fails — better than a blank page.
+      });
+    return () => { cancelled = true; };
+  }, [initialOrder]);
+
+  if (!order) return null;
+
   const isDelivered = order.status === 'delivered';
   const isCancelled = order.status === 'cancelled';
   const canCancel = cancellableOrderStatuses.includes(order.status);
   const currentLabel = isCancelled ? 'Cancelled' : orderStatusStages.find((s) => s.id === order.status)?.label;
 
   const orderFarms = useMemo(() => {
-    const farmIds = [...new Set(order.lines.map((l) => l.product.farmId))];
+    const farmIds = [...new Set(order.lines.map((l) => l.farmerId))];
     return farmIds.map((id) => farms.find((f) => f.id === id)).filter(Boolean);
   }, [order.lines]);
+
+  // Phase 2 / Step 2.1: a cart spanning multiple farmers is split
+  // server-side into one order per farmer — this order's totals/status
+  // only ever reflect ONE farmer's items. siblingOrderIds (populated by
+  // GET /orders/:id) tells us whether this checkout produced others, so
+  // the customer isn't left wondering why their total looks smaller than
+  // what they expected to pay for the whole cart.
+  const siblingCount = order.siblingOrderIds?.length || 0;
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -27,10 +63,21 @@ export default function OrderTracking({ order, onBack, onMessageFarmer = () => {
         <ArrowLeft size={16} /> Back to Orders
       </button>
 
+      {siblingCount > 0 && (
+        <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl px-4 py-3">
+          <Split size={14} className="mt-0.5 shrink-0" />
+          <p>
+            This checkout included items from more than one farm, so it was split into{' '}
+            <strong>{siblingCount + 1} separate orders</strong> — this is one of them. Check{' '}
+            <strong>My Orders</strong> for the others; each is tracked and can be cancelled independently.
+          </p>
+        </div>
+      )}
+
       <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-6 space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h1 className="text-xl font-black text-slate-900">Order {order.id}</h1>
+            <h1 className="text-xl font-black text-slate-900">Order {order.displayCode}</h1>
             <p className="text-xs text-slate-500">
               Placed {new Date(order.placedAt).toLocaleString('en-LK')}
             </p>
@@ -46,22 +93,14 @@ export default function OrderTracking({ order, onBack, onMessageFarmer = () => {
 
         <OrderStatusTimeline status={order.status} />
 
-        {!isDelivered && !isCancelled && (
+        {!isDelivered && !isCancelled && canCancel && (
           <div className="flex items-center gap-4 flex-wrap">
             <button
-              onClick={() => advanceOrderStatus(order.id)}
-              className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline underline-offset-2"
+              onClick={() => setCancelling(true)}
+              className="flex items-center gap-1.5 text-xs font-semibold text-rose-500 hover:text-rose-600"
             >
-              (Demo) Simulate next status update →
+              <XCircle size={14} /> Cancel Order
             </button>
-            {canCancel && (
-              <button
-                onClick={() => setCancelling(true)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-rose-500 hover:text-rose-600"
-              >
-                <XCircle size={14} /> Cancel Order
-              </button>
-            )}
           </div>
         )}
 
@@ -128,8 +167,9 @@ export default function OrderTracking({ order, onBack, onMessageFarmer = () => {
         <CancelOrderModal
           order={order}
           onClose={() => setCancelling(false)}
-          onConfirm={(reason) => {
-            cancelOrder(order.id, reason);
+          onConfirm={async (reason) => {
+            const updated = await cancelOrder(order.id, reason);
+            setOrder(updated);
             setCancelling(false);
           }}
         />

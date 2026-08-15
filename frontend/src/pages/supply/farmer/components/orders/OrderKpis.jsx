@@ -1,34 +1,28 @@
 import React from 'react';
-import { 
-  ShoppingBag, 
-  Clock, 
-  Package, 
-  Truck, 
-  CheckCircle2, 
-  XCircle, 
-  Wallet, 
-  RotateCcw 
-} from 'lucide-react';
+import { ShoppingBag, Clock, Package, Truck, CheckCircle2, XCircle, Wallet } from 'lucide-react';
 
+// Updated in Batch 1 (Frontend Wiring Plan) to count the six real backend
+// order statuses instead of the invented ones (Accepted/Packed/Ready for
+// Pickup/Completed/Returned/Refunded) the mock version used.
 export default function OrderKpis({ orders = [] }) {
   const totalOrders = orders.length;
-  const newOrders = orders.filter(o => o.status === 'New').length;
-  const processingOrders = orders.filter(o => ['Accepted', 'Preparing', 'Packed'].includes(o.status)).length;
-  const readyForPickup = orders.filter(o => o.status === 'Ready for Pickup').length;
-  const inTransit = orders.filter(o => o.status === 'In Transit').length;
-  const completed = orders.filter(o => ['Delivered', 'Completed'].includes(o.status)).length;
-  const cancelled = orders.filter(o => o.status === 'Cancelled').length;
+  const placed = orders.filter((o) => o.status === 'Placed').length;
+  const confirmed = orders.filter((o) => o.status === 'Confirmed').length;
+  const preparing = orders.filter((o) => o.status === 'Preparing').length;
+  const outForDelivery = orders.filter((o) => o.status === 'OutForDelivery').length;
+  const delivered = orders.filter((o) => o.status === 'Delivered').length;
+  const cancelled = orders.filter((o) => o.status === 'Cancelled').length;
   const totalRevenue = orders
-    .filter(o => !['Cancelled', 'Refunded'].includes(o.status))
+    .filter((o) => o.status !== 'Cancelled')
     .reduce((acc, o) => acc + (Number(o.totalAmount) || 0), 0);
 
   const kpis = [
     { label: 'Total Orders', value: totalOrders, icon: ShoppingBag, color: 'text-slate-700', bg: 'bg-slate-100' },
-    { label: 'New Orders', value: newOrders, icon: Clock, color: 'text-blue-600', bg: 'bg-blue-100' },
-    { label: 'Processing', value: processingOrders, icon: Package, color: 'text-amber-600', bg: 'bg-amber-100' },
-    { label: 'Ready Pickup', value: readyForPickup, icon: CheckCircle2, color: 'text-purple-600', bg: 'bg-purple-100' },
-    { label: 'In Transit', value: inTransit, icon: Truck, color: 'text-indigo-600', bg: 'bg-indigo-100' },
-    { label: 'Completed', value: completed, icon: CheckCircle2, color: 'text-emerald-700', bg: 'bg-emerald-100' },
+    { label: 'New (Placed)', value: placed, icon: Clock, color: 'text-blue-600', bg: 'bg-blue-100' },
+    { label: 'Confirmed', value: confirmed, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-100' },
+    { label: 'Preparing', value: preparing, icon: Package, color: 'text-amber-600', bg: 'bg-amber-100' },
+    { label: 'Out for Delivery', value: outForDelivery, icon: Truck, color: 'text-teal-600', bg: 'bg-teal-100' },
+    { label: 'Delivered', value: delivered, icon: CheckCircle2, color: 'text-emerald-700', bg: 'bg-emerald-100' },
     { label: 'Cancelled', value: cancelled, icon: XCircle, color: 'text-rose-600', bg: 'bg-rose-100' },
     { label: 'Total Revenue', value: `LKR ${totalRevenue.toLocaleString()}`, icon: Wallet, color: 'text-teal-700', bg: 'bg-teal-100' },
   ];

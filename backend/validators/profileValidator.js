@@ -32,4 +32,11 @@ const deliveryProfileSchema = z.object({
   bankAccount: bankAccountSchema
 });
 
-module.exports = { farmerProfileSchema, deliveryProfileSchema };
+// Batch 4 / item 3. The document itself is added via multipart upload
+// (POST /api/farmers/me/documents) — this only backs the DELETE variant,
+// identifying which previously-uploaded document to remove by its stored URL.
+const deleteDocumentSchema = z.object({
+  documentUrl: z.string().min(1, 'documentUrl is required')
+}).strict();
+
+module.exports = { farmerProfileSchema, deliveryProfileSchema, deleteDocumentSchema };

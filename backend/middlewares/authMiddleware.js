@@ -12,7 +12,14 @@ exports.protect = async (req, res, next) => {
     const token = authHeader.split(' ')[1];
     let decoded;
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET);
+      // BUG FIX: pin the allowed algorithm explicitly. Without an
+      // `algorithms` allowlist, jwt.verify() will accept a token signed
+      // with ANY algorithm (including 'none' on older jsonwebtoken
+      // versions, or an attacker-supplied alg swapped in), which is the
+      // classic JWT "algorithm confusion" attack. generateToken() in
+      // authUtils.js always signs with HS256, so that's the only one we
+      // should ever accept here.
+      decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     } catch (err) {
       const msg = err.name === 'TokenExpiredError' ? 'Token expired' : 'Invalid token';
       return res.status(401).json({ message: msg });
@@ -22,8 +29,13 @@ exports.protect = async (req, res, next) => {
     if (!user) {
       return res.status(401).json({ message: 'User no longer exists' });
     }
-    if (user.status === 'Inactive' || user.status === 'Banned') {
-      return res.status(403).json({ message: 'Account is not active' });
+    // BUG FIX: User.status's actual enum is ['Pending', 'Active', 'Suspended']
+    // (see models/User.js). The old check compared against 'Inactive' and
+    // 'Banned', neither of which exist on the schema, so this branch could
+    // never fire — meanwhile 'Suspended', the one status that should
+    // actually block login, was never checked at all.
+    if (user.status === 'Suspended') {
+      return res.status(403).json({ message: 'Your account has been suspended. Please contact support.' });
     }
 
     req.user = user;

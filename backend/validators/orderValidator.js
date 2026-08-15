@@ -21,4 +21,18 @@ const placeOrderSchema = z.object({
   notes: z.string().optional()
 });
 
-module.exports = { placeOrderSchema };
+// Phase 1 / Step 2 (Cancel Order). Reason is optional — CancelOrderModal.jsx
+// always sends one of its preset reasons or free text, but we don't want to
+// hard-require it at the API layer in case another client calls this later.
+const cancelOrderSchema = z.object({
+  reason: z.string().trim().max(300, 'Reason must be 300 characters or fewer').optional()
+});
+
+// Batch 2 — farmer rejecting an order. Unlike the customer's cancelOrder,
+// a reason here is required: the customer is on the receiving end of a
+// rejection they didn't ask for, so they should always be told why.
+const rejectOrderSchema = z.object({
+  reason: z.string().trim().min(1, 'A reason is required when rejecting an order').max(300, 'Reason must be 300 characters or fewer')
+});
+
+module.exports = { placeOrderSchema, cancelOrderSchema, rejectOrderSchema };

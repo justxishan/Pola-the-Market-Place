@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import StarRating from './StarRating';
 
+// Phase 1 / Step 6 (Reviews). onSubmit is now expected to be async (it hits
+// POST /products/:id/reviews via BuyerLayout's addReview) and can throw —
+// e.g. "You can only review products from orders that have been delivered
+// to you" (400) or "You have already reviewed this product" (409). Mirrors
+// the await/error pattern already used in CancelOrderModal.jsx.
 export default function ReviewForm({ onSubmit }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (rating === 0) {
       setError('Please select a star rating.');
@@ -18,8 +24,15 @@ export default function ReviewForm({ onSubmit }) {
       return;
     }
     setError('');
-    onSubmit({ rating, comment: comment.trim() });
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      await onSubmit({ rating, comment: comment.trim() });
+      setSubmitted(true);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not post your review. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (submitted) {
@@ -44,9 +57,10 @@ export default function ReviewForm({ onSubmit }) {
       {error && <p className="text-xs font-medium text-rose-500">{error}</p>}
       <button
         type="submit"
-        className="bg-[#00875A] hover:bg-emerald-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-md transition"
+        disabled={submitting}
+        className="bg-[#00875A] hover:bg-emerald-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-md transition disabled:opacity-50"
       >
-        Submit Review
+        {submitting ? 'Posting…' : 'Submit Review'}
       </button>
     </form>
   );

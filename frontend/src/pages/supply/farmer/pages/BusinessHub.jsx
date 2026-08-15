@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { 
   BarChart3, DollarSign, Wallet, FileText, 
@@ -11,6 +12,11 @@ import BusinessPayouts from '../components/business/BusinessPayouts';
 export default function BusinessHub() {
   const [activeTab, setActiveTab] = useState('Overview');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // Batch 6 (Frontend Wiring Plan) — "Refresh Live Data" used to just spin
+  // the icon for 800ms with no actual refetch. Overview/Analytics now key
+  // their data fetch off this, so clicking Refresh re-calls the real
+  // analytics endpoints instead of only animating.
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const tabs = [
     { name: 'Overview', icon: Activity },
@@ -24,6 +30,7 @@ export default function BusinessHub() {
 
   const handleRefresh = () => {
     setIsRefreshing(true);
+    setRefreshKey((k) => k + 1);
     setTimeout(() => setIsRefreshing(false), 800);
   };
 
@@ -40,7 +47,11 @@ export default function BusinessHub() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-          {/* Global Date Filter */}
+          {/* Global Date Filter — cosmetic; the Analytics tab's own chart has
+              a working date-range control (see BusinessAnalytics.jsx). A
+              hub-wide filter that also drives Overview would need every
+              overview field to accept a date range, which the backend's
+              getOverview endpoint doesn't (it's a point-in-time snapshot). */}
           <button className="px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center gap-1.5 transition">
             <Calendar size={14} className="text-emerald-600" />
             Last 30 Days
@@ -93,8 +104,8 @@ export default function BusinessHub() {
 
       {/* Dynamic Tab Content rendering with smooth transitions */}
       <div className="transition-all duration-300">
-        {activeTab === 'Overview' && <BusinessOverview />}
-        {activeTab === 'Analytics' && <BusinessAnalytics />}
+        {activeTab === 'Overview' && <BusinessOverview refreshKey={refreshKey} />}
+        {activeTab === 'Analytics' && <BusinessAnalytics refreshKey={refreshKey} />}
         {activeTab === 'Payouts' && <BusinessPayouts />}
         
         {/* Placeholders for other tabs */}

@@ -10,6 +10,7 @@ export default function AccountHub({
   profile,
   onUpdateProfile,
   addresses,
+  addressesLoading = false,
   onAddAddress,
   onUpdateAddress,
   onDeleteAddress,
@@ -49,26 +50,41 @@ export default function AccountHub({
     setAddressModalOpen(true);
   };
 
-  const handleAddressSave = (addr) => {
-    if (editingAddress) {
-      onUpdateAddress(addr);
-      showToast('Address updated.');
-    } else {
-      onAddAddress(addr);
-      showToast('Address added.');
+  // Phase 1 / Step 4: address CRUD now hits the real API via BuyerLayout's
+  // handlers, which throw on failure — only close the modal / show the
+  // success toast once the request actually succeeds.
+  const handleAddressSave = async (addr) => {
+    try {
+      if (editingAddress) {
+        await onUpdateAddress(addr);
+        showToast('Address updated.');
+      } else {
+        await onAddAddress(addr);
+        showToast('Address added.');
+      }
+      setAddressModalOpen(false);
+      setEditingAddress(null);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not save address. Please try again.');
     }
-    setAddressModalOpen(false);
-    setEditingAddress(null);
   };
 
-  const handleAddressDelete = (addressId) => {
-    onDeleteAddress(addressId);
-    showToast('Address removed.');
+  const handleAddressDelete = async (addressId) => {
+    try {
+      await onDeleteAddress(addressId);
+      showToast('Address removed.');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not remove address. Please try again.');
+    }
   };
 
-  const handleSetDefault = (addressId) => {
-    onSetDefaultAddress(addressId);
-    showToast('Default address updated.');
+  const handleSetDefault = async (addressId) => {
+    try {
+      await onSetDefaultAddress(addressId);
+      showToast('Default address updated.');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not update default address. Please try again.');
+    }
   };
 
   return (
@@ -98,6 +114,7 @@ export default function AccountHub({
       {activeTab === 'addresses' && (
         <AddressList
           addresses={addresses}
+          loading={addressesLoading}
           onAdd={openAddAddress}
           onEdit={openEditAddress}
           onDelete={handleAddressDelete}

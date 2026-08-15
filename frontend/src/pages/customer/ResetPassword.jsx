@@ -1,13 +1,25 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import AuthLayout from '../../components/AuthLayout';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import { resetPassword } from '../../api/auth';
 
+// Backend's flow is a 6-digit emailed code (via otpService), not a magic
+// link — the original mock design had no field for one at all, since it was
+// never wired to anything real. `email` is carried over via router state
+// from ForgotPassword's "Enter Reset Code" button; it's still editable here
+// in case someone lands on this page directly (e.g. a bookmark) without that state.
 export default function ResetPassword() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({ password: '', confirmPassword: '' });
+  const location = useLocation();
+  const [formData, setFormData] = useState({
+    email: location.state?.email || '',
+    otp: '',
+    password: '',
+    confirmPassword: '',
+  });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
@@ -21,6 +33,14 @@ export default function ResetPassword() {
     e.preventDefault();
     setError('');
 
+    if (!formData.email.trim()) {
+      setError('• Please enter your email address.');
+      return;
+    }
+    if (!/^\d{6}$/.test(formData.otp.trim())) {
+      setError('• Enter the 6-digit code from your email.');
+      return;
+    }
     if (!formData.password || formData.password.length < 8) {
       setError('• Password must be at least 8 characters.');
       return;
@@ -31,11 +51,20 @@ export default function ResetPassword() {
     }
 
     setLoading(true);
-    // Mock request — no backend endpoint wired up yet.
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await resetPassword({
+        email: formData.email.trim(),
+        otp: formData.otp.trim(),
+        newPassword: formData.password,
+      });
       setDone(true);
-    }, 700);
+    } catch (err) {
+      // Surfaces otpService's real messages, e.g. "Invalid OTP. You have 2
+      // attempts remaining." or "Maximum verification attempts exceeded."
+      setError(err.response?.data?.message || '• Could not reset your password. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (done) {
@@ -61,7 +90,7 @@ export default function ResetPassword() {
         <div className="mb-6 text-center">
           <span className="text-xs font-bold tracking-wider text-emerald-600 uppercase">Customer Portal</span>
           <h3 className="text-xl font-bold text-gray-800 mt-1">Reset Password</h3>
-          <p className="text-xs text-gray-500 mt-1">Choose a new password for your account.</p>
+          <p className="text-xs text-gray-500 mt-1">Enter the code we emailed you and choose a new password.</p>
         </div>
 
         {error && (
@@ -71,6 +100,15 @@ export default function ResetPassword() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label="Email Address" type="email" name="email" required
+            value={formData.email} onChange={handleChange} placeholder="email@domain.com"
+          />
+          <Input
+            label="6-Digit Code" type="text" name="otp" required
+            value={formData.otp} onChange={handleChange} placeholder="123456"
+            maxLength={6} inputMode="numeric"
+          />
           <Input
             label="New Password" type="password" name="password" required
             value={formData.password} onChange={handleChange} placeholder="••••••••"
@@ -85,6 +123,11 @@ export default function ResetPassword() {
         </form>
 
         <p className="text-center text-xs text-gray-600 mt-6">
+          <Link to="/customer/forgot-password" className="text-emerald-600 font-bold hover:underline">
+            Didn't get a code? Request a new one
+          </Link>
+        </p>
+        <p className="text-center text-xs text-gray-600 mt-2">
           <Link to="/customer/login" className="text-emerald-600 font-bold hover:underline">
             Back to Login
           </Link>

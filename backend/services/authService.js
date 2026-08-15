@@ -5,6 +5,7 @@ const Farmer = require('../models/Farmer');
 const DeliveryPartner = require('../models/DeliveryPartner');
 const Admin = require('../models/Admin');
 const { hashPassword, comparePassword, generateToken } = require('../utils/authUtils');
+const otpService = require('./otpService');
 
 // Registration no longer requires a username field on the form. If one wasn't
 // given, derive it from the email and make sure it's unique.
@@ -124,4 +125,43 @@ exports.loginUser = async (email, password) => {
       email: user.email, role: roleName, profileComplete
     }
   };
+};
+
+// Phase 1 / Step 3 (Forgot/Reset Password).
+// Always returns the same generic result whether or not the email exists —
+// otpService.generateAndSendOTP is only called when a user is actually
+// found, but the caller (and therefore the API response) can't tell the
+// difference, so an attacker can't use this endpoint to enumerate accounts.
+exports.forgotPassword = async (email) => {
+  const user = await User.findOne({ email });
+  if (user) {
+    await otpService.generateAndSendOTP(user, 'PASSWORD_RESET');
+  }
+  return { message: 'If an account exists for this email, a reset code has been sent.' };
+};
+
+exports.resetPassword = async (email, otp, newPassword) => {
+  const user = await User.findOne({ email });
+  if (!user) {
+    // Same shape/status as an invalid-OTP failure below — don't let a
+    // non-existent email produce a distinguishably different error.
+    const error = new Error('Invalid or expired code. Please request a new one.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // otpService.verifyOTP throws plain Errors without a statusCode (they're
+  // user-facing validation failures — wrong code, too many attempts, expired
+  // — not server errors), so give them one here.
+  try {
+    await otpService.verifyOTP(user._id, otp, 'PASSWORD_RESET');
+  } catch (error) {
+    error.statusCode = error.statusCode || 400;
+    throw error;
+  }
+
+  user.password = await hashPassword(newPassword);
+  await user.save();
+
+  return { message: 'Password reset successful. You can now log in with your new password.' };
 };

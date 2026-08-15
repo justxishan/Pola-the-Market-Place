@@ -9,12 +9,27 @@ const REASONS = [
   'Other',
 ];
 
+// onConfirm is now expected to be async (it hits PATCH /orders/:id/cancel
+// via CartContext.cancelOrder) and to close the modal itself on success —
+// this component just awaits it and, if it throws, surfaces the error
+// (e.g. "Order can no longer be cancelled — it is already being prepared")
+// instead of closing.
 export default function CancelOrderModal({ order, onClose, onConfirm }) {
   const [reason, setReason] = useState(REASONS[0]);
   const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleConfirm = () => {
-    onConfirm(reason === 'Other' && note.trim() ? note.trim() : reason);
+  const handleConfirm = async () => {
+    setSubmitting(true);
+    setError('');
+    try {
+      await onConfirm(reason === 'Other' && note.trim() ? note.trim() : reason);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not cancel this order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -23,7 +38,7 @@ export default function CancelOrderModal({ order, onClose, onConfirm }) {
         <div className="p-5 flex items-start gap-3 border-b border-slate-100">
           <div className="p-2 rounded-xl bg-rose-100 text-rose-600"><AlertTriangle size={18} /></div>
           <div className="flex-1">
-            <h3 className="font-bold text-slate-800 text-sm">Cancel Order {order?.id}</h3>
+            <h3 className="font-bold text-slate-800 text-sm">Cancel Order {order?.displayCode}</h3>
             <p className="text-xs text-slate-400">This can't be undone once confirmed.</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
@@ -53,17 +68,28 @@ export default function CancelOrderModal({ order, onClose, onConfirm }) {
               />
             </div>
           )}
+
+          {error && (
+            <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl font-medium">
+              {error}
+            </div>
+          )}
         </div>
 
         <div className="p-4 flex justify-end gap-2 bg-slate-50 border-t border-slate-100">
-          <button onClick={onClose} className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+          <button
+            onClick={onClose}
+            disabled={submitting}
+            className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition disabled:opacity-50"
+          >
             Keep Order
           </button>
           <button
             onClick={handleConfirm}
-            className="px-4 py-2 text-xs font-bold text-white rounded-xl transition bg-rose-600 hover:bg-rose-700"
+            disabled={submitting}
+            className="px-4 py-2 text-xs font-bold text-white rounded-xl transition bg-rose-600 hover:bg-rose-700 disabled:opacity-50"
           >
-            Confirm Cancellation
+            {submitting ? 'Cancelling…' : 'Confirm Cancellation'}
           </button>
         </div>
       </div>

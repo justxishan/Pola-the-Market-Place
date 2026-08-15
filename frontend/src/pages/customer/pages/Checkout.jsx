@@ -37,12 +37,17 @@ export default function Checkout({ addresses, onManageAddresses, onBack, onPlace
     };
 
     try {
-      const order = await placeOrder({
+      // Phase 2 / Step 2.1: a cart spanning multiple farmers is split
+      // server-side into one order per farmer (see backend/models/Order.js
+      // ADR) — placeOrder always resolves to an ARRAY now (length 1 for
+      // the common single-farmer case). onPlaced (wired up in
+      // BuyerLayout.jsx) is responsible for deciding what to show.
+      const orders = await placeOrder({
         deliveryAddress,
         paymentMethod: PAYMENT_METHOD_MAP[paymentMethod] || 'COD',
         notes: deliveryZone ? `Delivery zone: ${deliveryZone}` : undefined,
       });
-      onPlaced(order);
+      onPlaced(orders);
     } catch (err) {
       setPlaceError(err.response?.data?.message || 'Could not place order. Please try again.');
     } finally {

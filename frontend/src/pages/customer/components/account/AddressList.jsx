@@ -1,7 +1,7 @@
 import React from 'react';
 import { MapPin, Plus, Pencil, Trash2, Star, Phone } from 'lucide-react';
 
-export default function AddressList({ addresses, onAdd, onEdit, onDelete, onSetDefault }) {
+export default function AddressList({ addresses, loading = false, onAdd, onEdit, onDelete, onSetDefault }) {
   return (
     <div className="bg-white/90 backdrop-blur-md p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
       <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -17,7 +17,11 @@ export default function AddressList({ addresses, onAdd, onEdit, onDelete, onSetD
         </button>
       </div>
 
-      {addresses.length === 0 ? (
+      {loading ? (
+        <div className="flex flex-col items-center justify-center text-center py-16 gap-2 text-slate-400">
+          <p className="text-sm font-medium">Loading your addresses…</p>
+        </div>
+      ) : addresses.length === 0 ? (
         <div className="flex flex-col items-center justify-center text-center py-16 gap-2 text-slate-400">
           <MapPin size={32} />
           <p className="text-sm font-medium">No saved addresses yet</p>

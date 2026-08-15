@@ -1,10 +1,14 @@
 import React from 'react';
-import { X, Sprout, MapPin, Calendar, Tag, ShieldCheck, DollarSign, Package } from 'lucide-react';
+import { X, Sprout, MapPin, Calendar, Tag, ShieldCheck, DollarSign, Package, ImageOff } from 'lucide-react';
+import { resolveAssetUrl } from '../../../../../api/axios';
 
 export default function ProductDetailModal({ product, onClose }) {
   if (!product) return null;
 
   const totalValuation = (Number(product.pricePerKg) || 0) * (Number(product.quantityKg) || 0);
+  // Batch 3 (frontend Wiring Plan) — File Uploads. product.images is the
+  // same pass-through array set up in ProductsCatalog's toUiShape.
+  const images = product.images || [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
@@ -23,6 +27,20 @@ export default function ProductDetailModal({ product, onClose }) {
             <X size={18} />
           </button>
         </div>
+
+        {images.length > 0 ? (
+          <div className="grid grid-cols-3 gap-2">
+            {images.map((imageUrl) => (
+              <div key={imageUrl} className="aspect-square rounded-xl overflow-hidden border border-slate-100 bg-slate-50">
+                <img src={resolveAssetUrl(imageUrl)} alt={product.name} className="w-full h-full object-cover" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100 text-[11px] text-slate-400">
+            <ImageOff size={14} /> No photos uploaded for this listing yet.
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">

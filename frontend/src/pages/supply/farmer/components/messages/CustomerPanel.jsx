@@ -1,12 +1,19 @@
 import React from 'react';
-import { MapPin, Phone, Mail, Award, ShoppingBag, CreditCard, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
-export default function CustomerPanel({ customer, orderRef, priority, setPriority }) {
+// Batch 5 (Frontend Wiring Plan) — the conversation endpoint only populates
+// the customer's name (Conversation.customerId -> Customer.userId ->
+// firstName/lastName). There's no avatar, email, phone, address, district,
+// totalSpent, totalOrders, or loyaltyLevel on that response, so this panel
+// is trimmed to what's actually there instead of fabricating CRM stats.
+// Priority is kept as a client-only control (see useChatLogic.js's
+// setPriority) since Conversation has no priority field either.
+export default function CustomerPanel({ customer, productName, orderId, priority, setPriority }) {
   if (!customer) return null;
 
   return (
     <div className="lg:col-span-3 bg-slate-50/50 p-5 space-y-5 overflow-y-auto text-xs border-t lg:border-t-0 border-slate-200/80">
-      {/* Priority Selector */}
+      {/* Priority Selector — client-only, not saved to the server */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-2">
         <label className="font-extrabold text-slate-800 text-xs block">Thread Priority</label>
         <div className="flex gap-1.5">
@@ -28,16 +35,15 @@ export default function CustomerPanel({ customer, orderRef, priority, setPriorit
             </button>
           ))}
         </div>
+        <p className="text-[10px] text-slate-400">Not saved — resets on refresh.</p>
       </div>
 
-      {/* Buyer Quick CRM Info */}
+      {/* Buyer Info */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-3">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-          <img
-            src={customer.avatar}
-            alt={customer.name}
-            className="w-12 h-12 rounded-full object-cover border-2 border-emerald-500"
-          />
+          <div className="w-12 h-12 rounded-full bg-[#00875A] text-white flex items-center justify-center font-bold border-2 border-emerald-500">
+            {customer.initials}
+          </div>
           <div>
             <h4 className="font-extrabold text-slate-800 text-sm leading-tight">{customer.name}</h4>
             <span className="text-[10px] text-emerald-700 font-bold flex items-center gap-1 mt-0.5">
@@ -47,38 +53,21 @@ export default function CustomerPanel({ customer, orderRef, priority, setPriorit
         </div>
 
         <div className="space-y-2 text-slate-600">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-medium">District</span>
-            <span className="font-bold text-slate-800">{customer.district}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-medium">Active Order</span>
-            <span className="font-bold text-emerald-800 font-mono">{orderRef}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-medium">Lifetime Spend</span>
-            <span className="font-black text-slate-900">LKR {customer.totalSpent.toLocaleString()}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-medium">Total Orders</span>
-            <span className="font-bold text-slate-800">{customer.totalOrders} Completed</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Contact Details */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-2">
-        <h5 className="font-bold text-slate-800 uppercase text-[10px] tracking-wider">Contact Info</h5>
-        <div className="space-y-1.5 text-slate-700 font-medium">
-          <p className="flex items-center gap-2">
-            <Phone size={13} className="text-slate-400" /> {customer.phone}
-          </p>
-          <p className="flex items-center gap-2">
-            <Mail size={13} className="text-slate-400" /> {customer.email}
-          </p>
-          <p className="flex items-start gap-2">
-            <MapPin size={13} className="text-emerald-600 shrink-0 mt-0.5" /> {customer.address}
-          </p>
+          {productName && (
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400 font-medium">Product</span>
+              <span className="font-bold text-slate-800 text-right">{productName}</span>
+            </div>
+          )}
+          {orderId && (
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400 font-medium">Order</span>
+              <span className="font-bold text-emerald-800 font-mono">#{String(orderId).slice(-6)}</span>
+            </div>
+          )}
+          {!productName && !orderId && (
+            <p className="text-slate-400 text-[11px]">This conversation isn't tied to a specific product or order.</p>
+          )}
         </div>
       </div>
     </div>

@@ -23,7 +23,16 @@ const bankAccountSchema = z.object({
 // is optional here and gets filled in later via PUT /api/farmers/me or
 // PUT /api/delivery/me, gated behind the requireCompleteProfile middleware.
 const registerSchema = z.object({
-  roleName: z.enum(['Admin', 'Customer', 'Farmer', 'DeliveryPartner']),
+  // BUG FIX: 'Admin' removed from the publicly-registrable roles. This
+  // schema backs the PUBLIC POST /api/auth/register endpoint, and
+  // authService.registerUser ran Admin.create(...) for any roleName it was
+  // given with no further gate — meaning anyone could self-register as an
+  // Admin. There is now no way to create an Admin through this endpoint;
+  // use `node seedAdmin.js` (one-off, reads credentials from env vars) to
+  // create the first admin account. A protected, Admin-only
+  // POST /api/admin/users endpoint for creating additional admins is a
+  // Phase 4 (Admin portal) task — see pola-backend-roadmap.md §2.1.
+  roleName: z.enum(['Customer', 'Farmer', 'DeliveryPartner']),
   username: z.string().min(3, 'Username must be at least 3 characters').trim().toLowerCase().optional(),
   firstName: z.string().min(2, 'First name is required').trim(),
   lastName: z.string().min(2, 'Last name is required').trim(),
@@ -65,4 +74,17 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required')
 });
 
-module.exports = { registerSchema, loginSchema };
+// Phase 1 / Step 3 (Forgot/Reset Password). .strict() here (unlike the
+// schemas above, kept as-is) since these are brand-new endpoints with no
+// existing looser convention to match.
+const forgotPasswordSchema = z.object({
+  email: z.string().email('Invalid email address format').trim().toLowerCase()
+}).strict();
+
+const resetPasswordSchema = z.object({
+  email: z.string().email('Invalid email address format').trim().toLowerCase(),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
+  newPassword: z.string().regex(passwordRegex, 'Password must contain at least 8 characters, one uppercase, one lowercase, one number, and one special character')
+}).strict();
+
+module.exports = { registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema };
