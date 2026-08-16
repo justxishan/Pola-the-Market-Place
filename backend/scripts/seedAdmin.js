@@ -1,3 +1,4 @@
+
 // One-off script to create the first Admin account.
 //
 // Needed because authValidator.registerSchema no longer allows
@@ -7,23 +8,22 @@
 // a protected POST /api/admin/users (Admin-only) for creating additional
 // admins afterward is a Phase 4 task.
 //
-// Usage:
+// Usage (run from backend/):
 //   ADMIN_EMAIL=admin@pola.lk ADMIN_PASSWORD='Str0ng!Pass' \
 //   ADMIN_FIRST_NAME=Pola ADMIN_LAST_NAME=Admin ADMIN_MOBILE=+94700000000 \
-//   node seedAdmin.js
+//   node scripts/seeds/seedAdmin.js
+//
+// (or `npm run seed:admin` with the same env vars set)
 //
 // All ADMIN_* values are read from the environment (or a .env file) rather
 // than hardcoded, so no real credentials ever land in source control.
-const mongoose = require('mongoose');
-const dns = require('dns');
 require('dotenv').config();
+const connectDB = require('../../config/db');
 
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-const Role = require('./models/Role');
-const User = require('./models/User');
-const Admin = require('./models/Admin');
-const { hashPassword } = require('./utils/authUtils');
+const Role = require('../../models/Role');
+const User = require('../../models/User');
+const Admin = require('../../models/Admin');
+const { hashPassword } = require('../../utils/authUtils');
 
 const seedAdmin = async () => {
   const email = process.env.ADMIN_EMAIL;
@@ -38,7 +38,7 @@ const seedAdmin = async () => {
   }
 
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await connectDB();
 
     const role = await Role.findOne({ roleName: 'Admin' });
     if (!role) {

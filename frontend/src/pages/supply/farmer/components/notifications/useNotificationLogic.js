@@ -3,7 +3,7 @@ import {
   fetchNotifications,
   markNotificationRead,
   markAllNotificationsRead,
-} from '../../../../../api/customer';
+} from '../../../../../api/notifications';
 
 export const CATEGORY_TABS = [
   'All',

@@ -7,5 +7,8 @@ import API from './axios';
 
 export const fetchVerificationStatus = async () => {
   const { data } = await API.get('/farmers/verification-status');
-  return data; // expect { verificationStatus, rejectionReason? }
+  return data; // { verificationStatus, verificationDocuments } — see
+  // backend farmerService.getVerificationStatus. No rejectionReason field
+  // exists on Farmer yet; that would be new functionality for a future
+  // Admin-verification batch, not part of this response.
 };

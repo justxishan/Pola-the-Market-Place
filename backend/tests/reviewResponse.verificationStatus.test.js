@@ -5,56 +5,15 @@
 // returns the farmer's own status.
 const mongoose = require('mongoose');
 const { connect, closeAndClear, clearAll } = require('./setup/mongoMemory');
+const { makeUser, makeFarmerWithProduct } = require('./setup/factories');
 
-const User = require('../models/User');
-const Role = require('../models/Role');
-const Farmer = require('../models/Farmer');
 const Customer = require('../models/Customer');
-const Category = require('../models/Category');
-const Product = require('../models/Product');
 const Order = require('../models/Order');
 const OrderItem = require('../models/OrderItem');
 const Review = require('../models/Review');
 
 const reviewService = require('../services/reviewService');
 const farmerService = require('../services/farmerService');
-
-let userCounter = 0;
-const uniqueEmail = (label) => `${label}-${++userCounter}@example.com`;
-
-async function makeUser(label, roleName) {
-  const role = await Role.findOneAndUpdate(
-    { roleName },
-    { roleName },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  return User.create({
-    roleId: role._id,
-    username: email.split('@')[0],
-    firstName: 'Test',
-    lastName: roleName,
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000001',
-    termsAccepted: true
-  });
-}
-
-async function makeFarmerWithProduct(label = 'farmer', farmerOverrides = {}) {
-  const farmerUser = await makeUser(label, 'Farmer');
-  const farmer = await Farmer.create({ userId: farmerUser._id, farmName: `Test Farm ${userCounter}`, ...farmerOverrides });
-  const category = await Category.create({ categoryName: `Category-${Date.now()}-${Math.random()}` });
-  const product = await Product.create({
-    farmerId: farmer._id,
-    categoryId: category._id,
-    productName: 'Tomatoes',
-    unitPrice: 100,
-    unit: 'kg',
-    quantityAvailable: 10
-  });
-  return { farmerUser, farmer, product };
-}
 
 async function makeReviewFor(product, label = 'customer') {
   const customerUser = await makeUser(label, 'Customer');
@@ -193,7 +152,7 @@ describe('farmerService.getVerificationStatus (Batch 5)', () => {
   });
 
   test('returns the requesting farmer\'s own verification status and documents', async () => {
-    const { farmerUser } = await makeFarmerWithProduct('farmer', {
+    const { farmerUser } = await makeFarmerWithProduct('farmer', {}, {
       verificationStatus: 'Approved',
       verificationDocuments: ['/uploads/documents/proof.pdf']
     });

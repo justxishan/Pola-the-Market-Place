@@ -5,10 +5,8 @@
 // order/cancellation InventoryLog retrofit and the low-stock notification
 // crossing check.
 const { connect, closeAndClear, clearAll } = require('./setup/mongoMemory');
+const { makeCustomer, makeFarmerWithProduct } = require('./setup/factories');
 
-const User = require('../models/User');
-const Role = require('../models/Role');
-const Customer = require('../models/Customer');
 const Farmer = require('../models/Farmer');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
@@ -25,62 +23,6 @@ const DELIVERY_ADDRESS = {
   province: 'Western',
   postalCode: '00100'
 };
-
-let userCounter = 0;
-const uniqueEmail = (label) => `${label}-${++userCounter}@example.com`;
-
-async function makeCustomer(label = 'buyer') {
-  const role = await Role.findOneAndUpdate(
-    { roleName: 'Customer' },
-    { roleName: 'Customer' },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  const user = await User.create({
-    roleId: role._id,
-    username: email.split('@')[0],
-    firstName: 'Test',
-    lastName: 'Buyer',
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000000',
-    termsAccepted: true
-  });
-  const customer = await Customer.create({ userId: user._id });
-  return { user, customer };
-}
-
-async function makeFarmerWithProduct(label = 'farmer', productOverrides = {}) {
-  const farmerRole = await Role.findOneAndUpdate(
-    { roleName: 'Farmer' },
-    { roleName: 'Farmer' },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  const farmerUser = await User.create({
-    roleId: farmerRole._id,
-    username: email.split('@')[0],
-    firstName: 'Farm',
-    lastName: 'Er',
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000001',
-    termsAccepted: true
-  });
-  const farmer = await Farmer.create({ userId: farmerUser._id, farmName: `Test Farm ${userCounter}` });
-  const category = await Category.create({ categoryName: `Category-${Date.now()}-${Math.random()}` });
-  const product = await Product.create({
-    farmerId: farmer._id,
-    categoryId: category._id,
-    productName: 'Tomatoes',
-    unitPrice: 100,
-    unit: 'kg',
-    quantityAvailable: 10,
-    lowStockThreshold: 5,
-    ...productOverrides
-  });
-  return { farmerUser, farmer, product };
-}
 
 describe('productService inventory management (Batch 3)', () => {
   beforeAll(async () => {
@@ -181,7 +123,7 @@ describe('productService inventory management (Batch 3)', () => {
   });
 
   test('placing an order writes an InventoryLog entry with reason "order"', async () => {
-    const { user: buyerUser } = await makeCustomer();
+    const { customerUser: buyerUser } = await makeCustomer();
     const { farmer, product } = await makeFarmerWithProduct('farmer', { quantityAvailable: 10 });
 
     const [order] = await orderService.placeOrder(buyerUser._id, {
@@ -198,7 +140,7 @@ describe('productService inventory management (Batch 3)', () => {
   });
 
   test('cancelling an order writes an InventoryLog entry with reason "cancellation"', async () => {
-    const { user: buyerUser } = await makeCustomer();
+    const { customerUser: buyerUser } = await makeCustomer();
     const { farmer, product } = await makeFarmerWithProduct('farmer', { quantityAvailable: 10 });
 
     const [order] = await orderService.placeOrder(buyerUser._id, {

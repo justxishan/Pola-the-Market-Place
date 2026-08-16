@@ -1,17 +1,14 @@
-const Customer = require('../models/Customer');
 const Address = require('../models/Address');
-
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
+const { notFound } = require('../utils/httpErrors');
+const { getCustomerOrThrow } = require('../utils/ownership');
 
 exports.listAddresses = async (userId) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
   return Address.find({ customerId: customer._id }).sort({ createdAt: -1 });
 };
 
 exports.createAddress = async (userId, data) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
 
   if (data.isDefault) {
     await Address.updateMany({ customerId: customer._id }, { isDefault: false });
@@ -30,8 +27,7 @@ exports.createAddress = async (userId, data) => {
 // pattern as orderService.getOrderById/cancelOrder: a customer can never
 // touch another customer's address by guessing an id.
 exports.updateAddress = async (userId, addressId, data) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
 
   if (data.isDefault) {
     await Address.updateMany({ customerId: customer._id }, { isDefault: false });
@@ -47,8 +43,7 @@ exports.updateAddress = async (userId, addressId, data) => {
 };
 
 exports.deleteAddress = async (userId, addressId) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
 
   const address = await Address.findOneAndDelete({ _id: addressId, customerId: customer._id });
   if (!address) throw notFound('Address not found');

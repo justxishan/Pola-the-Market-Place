@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ShoppingBag, MessageSquare, Megaphone, Bell } from 'lucide-react';
-import { fetchNotifications } from '../../../../api/customer';
+import { fetchNotifications } from '../../../../api/notifications';
 
 // Batch 7 (Frontend Wiring Plan) / step 6. There's no single backend
 // "activity feed" endpoint, and the plan is explicit that this batch

@@ -1,12 +1,10 @@
 const Product = require('../models/Product');
-const Farmer = require('../models/Farmer');
 const OrderItem = require('../models/OrderItem');
 const InventoryLog = require('../models/InventoryLog');
 const notificationService = require('./notificationService');
 const { deleteUploadedFile } = require('../middlewares/upload');
-
-const badRequest = (msg) => { const e = new Error(msg); e.statusCode = 400; return e; };
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
+const { badRequest, notFound } = require('../utils/httpErrors');
+const { getFarmerOrThrow } = require('../utils/ownership');
 
 // BUG FIX: escapes regex special characters so a client-supplied search
 // string can never be interpreted as regex syntax. Without this,
@@ -49,8 +47,7 @@ async function maybeNotifyLowStock(farmerUserId, product, previousQuantity) {
 exports.maybeNotifyLowStock = maybeNotifyLowStock;
 
 exports.createProduct = async (userId, data) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
   return Product.create({ ...data, farmerId: farmer._id });
 };
 
@@ -88,8 +85,7 @@ exports.getProduct = async (id) => {
 };
 
 exports.updateProduct = async (userId, productId, data) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const product = await Product.findOneAndUpdate(
     { _id: productId, farmerId: farmer._id },
@@ -101,8 +97,7 @@ exports.updateProduct = async (userId, productId, data) => {
 };
 
 exports.listMyProducts = async (userId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
   return Product.find({ farmerId: farmer._id }).populate('categoryId', 'categoryName').sort({ createdAt: -1 });
 };
 
@@ -116,8 +111,7 @@ exports.listMyProducts = async (userId) => {
 // delete (or discover the existence of) another farmer's product by
 // guessing an id.
 exports.deleteProduct = async (userId, productId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const product = await Product.findOne({ _id: productId, farmerId: farmer._id });
   if (!product) throw notFound('Product not found or not yours');
@@ -150,8 +144,7 @@ exports.deleteProduct = async (userId, productId) => {
 // change of 0 rather than being silently skipped — the entry itself is the
 // audit record that the adjustment was requested).
 exports.adjustStock = async (userId, productId, { delta, quantity, reason = 'manual' }) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const product = await Product.findOne({ _id: productId, farmerId: farmer._id });
   if (!product) throw notFound('Product not found or not yours');
@@ -179,8 +172,7 @@ exports.adjustStock = async (userId, productId, { delta, quantity, reason = 'man
 
 // @route GET /api/farmers/inventory/low-stock (Farmer)
 exports.getLowStockProducts = async (userId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   return Product.find({
     farmerId: farmer._id,
@@ -192,8 +184,7 @@ exports.getLowStockProducts = async (userId) => {
 // Paginated audit trail, filterable by product/date/reason — what
 // InventorySyncLedger.jsx's audit table needs to stop being mock data.
 exports.getInventoryLogs = async (userId, { productId, reason, from, to, page = 1, limit = 20 } = {}) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const filter = { farmerId: farmer._id };
   if (productId) filter.productId = productId;
@@ -230,8 +221,7 @@ exports.getInventoryLogs = async (userId, { productId, reason, from, to, page = 
 // updateProduct/adjustStock so a farmer can't attach an image to (or even
 // discover the existence of) another farmer's product.
 exports.addProductImage = async (userId, productId, imageUrl) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const product = await Product.findOneAndUpdate(
     { _id: productId, farmerId: farmer._id },
@@ -248,8 +238,7 @@ exports.addProductImage = async (userId, productId, imageUrl) => {
 // outside our own /uploads/ tree, e.g. an external URL typed directly into
 // createProduct).
 exports.deleteProductImage = async (userId, productId, imageUrl) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const product = await Product.findOneAndUpdate(
     { _id: productId, farmerId: farmer._id },
@@ -270,8 +259,7 @@ exports.deleteProductImage = async (userId, productId, imageUrl) => {
 // bug smuggling an unrelated URL onto the product without going through
 // the actual upload endpoint.
 exports.reorderProductImages = async (userId, productId, images) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const product = await Product.findOne({ _id: productId, farmerId: farmer._id });
   if (!product) throw notFound('Product not found or not yours');

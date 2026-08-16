@@ -1,19 +1,9 @@
-const Customer = require('../models/Customer');
-const Farmer = require('../models/Farmer');
 const Order = require('../models/Order');
 const OrderItem = require('../models/OrderItem');
 const Product = require('../models/Product');
 const Review = require('../models/Review');
-
-const badRequest = (msg) => { const e = new Error(msg); e.statusCode = 400; return e; };
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
-const conflict = (msg) => { const e = new Error(msg); e.statusCode = 409; return e; };
-
-const getCustomerOrThrow = async (userId) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
-  return customer;
-};
+const { badRequest, notFound, conflict } = require('../utils/httpErrors');
+const { getFarmerOrThrow, getCustomerOrThrow } = require('../utils/ownership');
 
 // Phase 1 / Step 6 (Reviews). Proof-of-purchase: the customer must have a
 // Delivered order containing this product (parent roadmap decision — see
@@ -105,8 +95,7 @@ exports.getProductReviews = async (productId, { page = 1, limit = 20 } = {}) => 
 // `productId` so a stray reviewId for a different product 404s instead of
 // leaking a response onto the wrong review.
 exports.respondToReview = async (userId, productId, reviewId, comment) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const product = await Product.findOne({ _id: productId, farmerId: farmer._id });
   if (!product) throw notFound('Product not found or not yours');

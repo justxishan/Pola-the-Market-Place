@@ -1,16 +1,8 @@
-const Farmer = require('../models/Farmer');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const OrderItem = require('../models/OrderItem');
 const Customer = require('../models/Customer');
-
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
-
-const getFarmerOrThrow = async (userId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
-  return farmer;
-};
+const { getFarmerOrThrow } = require('../utils/ownership');
 
 // Shared date-range query-param handling (?from=&to=), same optional
 // $gte/$lte pattern as productService.getInventoryLogs.

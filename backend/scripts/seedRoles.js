@@ -1,16 +1,13 @@
-const mongoose = require('mongoose');
-const dns = require('dns');
+
 require('dotenv').config();
+const connectDB = require('../../config/db');
 
-
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-const Role = require('./models/Role');
+const Role = require('../../models/Role');
 
 const seedRoles = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
-    
+    await connectDB();
+
     const roles = [
       { roleName: 'Admin', description: 'System Administrator with full access' },
       { roleName: 'Customer', description: 'Retail or Wholesale Crop Purchaser' },

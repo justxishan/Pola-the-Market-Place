@@ -1,9 +1,6 @@
-const wishlistService = require('../services/wishlistService');
 
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const wishlistService = require('../services/wishlistService');
+const handleError = require('../utils/handleError');
 
 // @route GET /api/customer/wishlist (Customer)
 exports.getWishlist = async (req, res) => {

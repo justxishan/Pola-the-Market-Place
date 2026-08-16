@@ -6,9 +6,8 @@ const Order = require('../models/Order');
 const OrderItem = require('../models/OrderItem');
 const InventoryLog = require('../models/InventoryLog');
 const notificationService = require('./notificationService');
-
-const badRequest = (msg) => { const e = new Error(msg); e.statusCode = 400; return e; };
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
+const { badRequest, notFound } = require('../utils/httpErrors');
+const { getFarmerOrThrow, getCustomerOrThrow } = require('../utils/ownership');
 
 // Only these statuses are still cancellable by the customer — matches
 // frontend's cancellableOrderStatuses in marketplaceMockData.js (kept in
@@ -105,8 +104,7 @@ async function notifyCustomer(order, title, message) {
 // this checkout is rolled back together rather than leaving some farmers'
 // orders placed and others not.
 exports.placeOrder = async (userId, { items, deliveryAddress, paymentMethod, notes }) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
 
   const session = await mongoose.startSession();
   try {
@@ -189,28 +187,28 @@ exports.placeOrder = async (userId, { items, deliveryAddress, paymentMethod, not
     // back an order that already succeeded. One notification per split
     // order, since each is a distinct fulfillment the customer will track
     // separately.
-// after — same fire-and-forget error handling (a notification failure still
-// can't fail the order), just awaited so the writes finish before
-// placeOrder hands control back to the caller
-await Promise.all(createdOrders.map((order) =>
-  notificationService.createNotification(userId, {
-    type: 'order',
-    title: 'Order Placed',
-    message: `Your order for LKR ${order.totalAmount.toFixed(2)} has been placed.`,
-    relatedOrderId: order._id
-  }).catch((err) => console.error('Failed to create order-placed notification:', err.message))
-));
+    // after — same fire-and-forget error handling (a notification failure still
+    // can't fail the order), just awaited so the writes finish before
+    // placeOrder hands control back to the caller
+    await Promise.all(createdOrders.map((order) =>
+      notificationService.createNotification(userId, {
+        type: 'order',
+        title: 'Order Placed',
+        message: `Your order for LKR ${order.totalAmount.toFixed(2)} has been placed.`,
+        relatedOrderId: order._id
+      }).catch((err) => console.error('Failed to create order-placed notification:', err.message))
+    ));
 
-await Promise.all(createdOrders.map(async (order) => {
-  const farmer = await Farmer.findById(order.farmerId).catch(() => null);
-  if (!farmer) return;
-  return notificationService.createNotification(farmer.userId, {
-    type: 'order',
-    title: 'New Order Received',
-    message: `You have a new order for LKR ${order.totalAmount.toFixed(2)}.`,
-    relatedOrderId: order._id
-  }).catch((err) => console.error('Failed to create new-order notification for farmer:', err.message));
-}));
+    await Promise.all(createdOrders.map(async (order) => {
+      const farmer = await Farmer.findById(order.farmerId).catch(() => null);
+      if (!farmer) return;
+      return notificationService.createNotification(farmer.userId, {
+        type: 'order',
+        title: 'New Order Received',
+        message: `You have a new order for LKR ${order.totalAmount.toFixed(2)}.`,
+        relatedOrderId: order._id
+      }).catch((err) => console.error('Failed to create new-order notification for farmer:', err.message));
+    }));
 
     return createdOrders;
   } finally {
@@ -219,8 +217,7 @@ await Promise.all(createdOrders.map(async (order) => {
 };
 
 exports.getMyOrders = async (userId) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
   const orders = await Order.find({ customerId: customer._id }).sort({ createdAt: -1 });
   const orderIds = orders.map((o) => o._id);
   const items = await OrderItem.find({ orderId: { $in: orderIds } });
@@ -232,8 +229,7 @@ exports.getMyOrders = async (userId) => {
 };
 
 exports.getOrderById = async (userId, orderId) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
 
   const order = await Order.findOne({ _id: orderId, customerId: customer._id });
   if (!order) throw notFound('Order not found');
@@ -265,8 +261,7 @@ exports.getOrderById = async (userId, orderId) => {
 // mid-way failure can't leave stock incremented without the order actually
 // being marked Cancelled (or vice versa).
 exports.cancelOrder = async (userId, orderId, reason) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
+  const customer = await getCustomerOrThrow(userId);
 
   const session = await mongoose.startSession();
   try {
@@ -311,8 +306,7 @@ exports.cancelOrder = async (userId, orderId, reason) => {
 
 // @route GET /api/farmers/orders
 exports.getFarmerOrders = async (userId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const orders = await Order.find({ farmerId: farmer._id }).sort({ createdAt: -1 });
   const orderIds = orders.map((o) => o._id);
@@ -328,8 +322,7 @@ exports.getFarmerOrders = async (userId) => {
 // Scoped to { _id: orderId, farmerId: farmer._id } — BOLA-safe, same
 // pattern as every other "touch one of mine" endpoint in this codebase.
 exports.getFarmerOrderById = async (userId, orderId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const order = await Order.findOne({ _id: orderId, farmerId: farmer._id });
   if (!order) throw notFound('Order not found');
@@ -340,8 +333,7 @@ exports.getFarmerOrderById = async (userId, orderId) => {
 
 // @route PATCH /api/farmers/orders/:id/confirm — Placed -> Confirmed
 exports.confirmOrder = async (userId, orderId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const order = await Order.findOne({ _id: orderId, farmerId: farmer._id });
   if (!order) throw notFound('Order not found');
@@ -364,8 +356,7 @@ exports.confirmOrder = async (userId, orderId) => {
 // (via the shared restockOrderItems helper), just entered from the
 // farmer's side and scoped to farmerId instead of customerId.
 exports.rejectOrder = async (userId, orderId, reason) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const session = await mongoose.startSession();
   try {
@@ -403,8 +394,7 @@ exports.rejectOrder = async (userId, orderId, reason) => {
 
 // @route PATCH /api/farmers/orders/:id/prepare — Confirmed -> Preparing
 exports.prepareOrder = async (userId, orderId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const order = await Order.findOne({ _id: orderId, farmerId: farmer._id });
   if (!order) throw notFound('Order not found');
@@ -424,8 +414,7 @@ exports.prepareOrder = async (userId, orderId) => {
 
 // @route PATCH /api/farmers/orders/:id/dispatch — Preparing -> OutForDelivery
 exports.dispatchOrder = async (userId, orderId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId);
 
   const order = await Order.findOne({ _id: orderId, farmerId: farmer._id });
   if (!order) throw notFound('Order not found');

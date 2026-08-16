@@ -3,11 +3,8 @@
 // step, plus the same BOLA-safe ownership scoping pattern already tested
 // for orderService.cancelOrder.
 const { connect, closeAndClear, clearAll } = require('./setup/mongoMemory');
+const { makeFarmer, makeCustomer } = require('./setup/factories');
 
-const User = require('../models/User');
-const Role = require('../models/Role');
-const Farmer = require('../models/Farmer');
-const Customer = require('../models/Customer');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
 const OrderItem = require('../models/OrderItem');
@@ -22,51 +19,6 @@ const DELIVERY_ADDRESS = {
   province: 'Western',
   postalCode: '00100'
 };
-
-let userCounter = 0;
-const uniqueEmail = (label) => `${label}-${++userCounter}@example.com`;
-
-async function makeFarmer(label = 'farmer') {
-  const role = await Role.findOneAndUpdate(
-    { roleName: 'Farmer' },
-    { roleName: 'Farmer' },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  const user = await User.create({
-    roleId: role._id,
-    username: email.split('@')[0],
-    firstName: 'Farm',
-    lastName: 'Er',
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000001',
-    termsAccepted: true
-  });
-  const farmer = await Farmer.create({ userId: user._id, farmName: 'Test Farm' });
-  return { user, farmer };
-}
-
-async function makeCustomer(label = 'buyer') {
-  const role = await Role.findOneAndUpdate(
-    { roleName: 'Customer' },
-    { roleName: 'Customer' },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  const user = await User.create({
-    roleId: role._id,
-    username: email.split('@')[0],
-    firstName: 'Test',
-    lastName: 'Buyer',
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000000',
-    termsAccepted: true
-  });
-  const customer = await Customer.create({ userId: user._id });
-  return { user, customer };
-}
 
 async function makeCategory() {
   return Category.create({ categoryName: `Category-${Date.now()}-${Math.random()}` });
@@ -86,7 +38,7 @@ describe('productService.deleteProduct', () => {
   });
 
   test('hard-deletes a product that has never been ordered', async () => {
-    const { user, farmer } = await makeFarmer();
+    const { farmerUser: user, farmer } = await makeFarmer();
     const category = await makeCategory();
     const product = await Product.create({
       farmerId: farmer._id,
@@ -104,8 +56,8 @@ describe('productService.deleteProduct', () => {
   });
 
   test('soft-deletes (deactivates) a product that has order history, keeping it queryable', async () => {
-    const { user, farmer } = await makeFarmer();
-    const { user: customerUser } = await makeCustomer();
+    const { farmerUser: user, farmer } = await makeFarmer();
+    const { customerUser } = await makeCustomer();
     const category = await makeCategory();
     const product = await Product.create({
       farmerId: farmer._id,
@@ -138,7 +90,7 @@ describe('productService.deleteProduct', () => {
 
   test('scopes deletion to the requesting farmer\'s own product (BOLA-safe)', async () => {
     const { farmer: owner } = await makeFarmer('owner');
-    const { user: stranger } = await makeFarmer('stranger');
+    const { farmerUser: stranger } = await makeFarmer('stranger');
     const category = await makeCategory();
     const product = await Product.create({
       farmerId: owner._id,
@@ -157,7 +109,7 @@ describe('productService.deleteProduct', () => {
   });
 
   test('rejects deleting a product id that does not exist', async () => {
-    const { user } = await makeFarmer();
+    const { farmerUser: user } = await makeFarmer();
     const fakeId = new (require('mongoose').Types.ObjectId)();
 
     await expect(

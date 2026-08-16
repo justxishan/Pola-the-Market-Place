@@ -1,15 +1,8 @@
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
-const Farmer = require('../models/Farmer');
 const notificationService = require('./notificationService');
-
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
-
-const getFarmerOrThrow = async (userId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
-  return farmer;
-};
+const { notFound } = require('../utils/httpErrors');
+const { getFarmerOrThrow } = require('../utils/ownership');
 
 // Scoped to { _id: conversationId, farmerId } — BOLA-safe, same pattern as
 // every other "touch one of mine" lookup in this codebase (productService

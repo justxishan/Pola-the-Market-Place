@@ -1,9 +1,6 @@
-const notificationService = require('../services/notificationService');
 
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const notificationService = require('../services/notificationService');
+const handleError = require('../utils/handleError');
 
 // @route GET /api/notifications (any authenticated role)
 // Query: ?unreadOnly=true&page=1&limit=20

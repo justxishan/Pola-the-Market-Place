@@ -5,51 +5,15 @@
 // the right numbers and syncs them back onto Farmer.totalSales/averageRating.
 const mongoose = require('mongoose');
 const { connect, closeAndClear, clearAll } = require('./setup/mongoMemory');
+const { makeFarmer, makeCustomer } = require('./setup/factories');
 
-const User = require('../models/User');
-const Role = require('../models/Role');
 const Farmer = require('../models/Farmer');
-const Customer = require('../models/Customer');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const OrderItem = require('../models/OrderItem');
 
 const analyticsService = require('../services/analyticsService');
-
-let userCounter = 0;
-const uniqueEmail = (label) => `${label}-${++userCounter}@example.com`;
-
-async function makeUser(label, roleName) {
-  const role = await Role.findOneAndUpdate(
-    { roleName },
-    { roleName },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  return User.create({
-    roleId: role._id,
-    username: email.split('@')[0],
-    firstName: 'Test',
-    lastName: roleName,
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000001',
-    termsAccepted: true
-  });
-}
-
-async function makeFarmer(label = 'farmer') {
-  const farmerUser = await makeUser(label, 'Farmer');
-  const farmer = await Farmer.create({ userId: farmerUser._id, farmName: `Test Farm ${userCounter}` });
-  return { farmerUser, farmer };
-}
-
-async function makeCustomer(label = 'customer') {
-  const customerUser = await makeUser(label, 'Customer');
-  const customer = await Customer.create({ userId: customerUser._id });
-  return { customerUser, customer };
-}
 
 async function makeProduct(farmer, overrides = {}) {
   const category = await Category.create({ categoryName: `Category-${Date.now()}-${Math.random()}` });

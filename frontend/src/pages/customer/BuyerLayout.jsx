@@ -10,10 +10,12 @@ import {
   fetchWishlist,
   addToWishlist as addToWishlistAPI,
   removeFromWishlist as removeFromWishlistAPI,
+} from '../../api/customer';
+import {
   fetchNotifications,
   markNotificationRead as markNotificationReadAPI,
   markAllNotificationsRead as markAllNotificationsReadAPI,
-} from '../../api/customer';
+} from '../../api/notifications';
 import {
   fetchProductReviews,
   createReview as createReviewAPI,

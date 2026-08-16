@@ -1,6 +1,6 @@
-const Notification = require('../models/Notification');
 
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
+const Notification = require('../models/Notification');
+const { notFound } = require('../utils/httpErrors');
 
 // Internal producer, not HTTP-facing — called by other services (currently
 // only orderService's placeOrder/cancelOrder) whenever something worth

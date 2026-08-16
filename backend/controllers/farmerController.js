@@ -1,11 +1,7 @@
 
 const farmerService = require('../services/farmerService');
 const { DOCUMENT_URL_PREFIX, deleteUploadedFile } = require('../middlewares/upload');
-
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const handleError = require('../utils/handleError');
 
 // @route GET /api/farmers/me (Farmer)
 exports.getMyProfile = async (req, res) => {

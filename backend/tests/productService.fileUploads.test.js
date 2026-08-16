@@ -6,52 +6,11 @@
 // middleware itself, not of these service functions (which only ever see
 // an already-validated, already-stored URL string, never a raw file).
 const { connect, closeAndClear, clearAll } = require('./setup/mongoMemory');
+const { makeUser, makeFarmer, makeFarmerWithProduct } = require('./setup/factories');
 
-const User = require('../models/User');
-const Role = require('../models/Role');
-const Farmer = require('../models/Farmer');
-const Category = require('../models/Category');
 const Product = require('../models/Product');
 const productService = require('../services/productService');
 const farmerService = require('../services/farmerService');
-
-let userCounter = 0;
-const uniqueEmail = (label) => `${label}-${++userCounter}@example.com`;
-
-async function makeFarmerUser(label) {
-  const farmerRole = await Role.findOneAndUpdate(
-    { roleName: 'Farmer' },
-    { roleName: 'Farmer' },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  return User.create({
-    roleId: farmerRole._id,
-    username: email.split('@')[0],
-    firstName: 'Farm',
-    lastName: 'Er',
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000001',
-    termsAccepted: true
-  });
-}
-
-async function makeFarmerWithProduct(label = 'farmer', productOverrides = {}) {
-  const farmerUser = await makeFarmerUser(label);
-  const farmer = await Farmer.create({ userId: farmerUser._id, farmName: `Test Farm ${userCounter}` });
-  const category = await Category.create({ categoryName: `Category-${Date.now()}-${Math.random()}` });
-  const product = await Product.create({
-    farmerId: farmer._id,
-    categoryId: category._id,
-    productName: 'Tomatoes',
-    unitPrice: 100,
-    unit: 'kg',
-    quantityAvailable: 10,
-    ...productOverrides
-  });
-  return { farmerUser, farmer, product };
-}
 
 describe('productService product images (Batch 4)', () => {
   beforeAll(async () => {
@@ -166,12 +125,6 @@ describe('farmerService verification documents (Batch 4)', () => {
     await clearAll();
   });
 
-  async function makeFarmer(label = 'farmer') {
-    const farmerUser = await makeFarmerUser(label);
-    const farmer = await Farmer.create({ userId: farmerUser._id, farmName: `Test Farm ${userCounter}` });
-    return { farmerUser, farmer };
-  }
-
   test('addVerificationDocument appends a URL to verificationDocuments', async () => {
     const { farmerUser } = await makeFarmer();
 
@@ -184,7 +137,7 @@ describe('farmerService verification documents (Batch 4)', () => {
 
   test('addVerificationDocument 404s for a user with no Farmer profile', async () => {
     // Deliberately skip creating a Farmer document for this user.
-    const bogusUser = await makeFarmerUser('no-profile');
+    const bogusUser = await makeUser('no-profile', 'Farmer');
 
     await expect(
       farmerService.addVerificationDocument(bogusUser._id, '/uploads/documents/id.pdf')

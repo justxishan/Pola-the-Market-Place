@@ -1,17 +1,15 @@
+
 // Creates 2 demo farmers + ~10 products spread across categories, so the app
 // isn't empty when you demo it. Run AFTER seedRoles.js and seedCategories.js.
-const mongoose = require('mongoose');
-const dns = require('dns');
 require('dotenv').config();
+const connectDB = require('../../config/db');
 
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-const Role = require('./models/Role');
-const Category = require('./models/Category');
-const User = require('./models/User');
-const Farmer = require('./models/Farmer');
-const Product = require('./models/Product');
-const { hashPassword } = require('./utils/authUtils');
+const Role = require('../../models/Role');
+const Category = require('../../models/Category');
+const User = require('../../models/User');
+const Farmer = require('../../models/Farmer');
+const Product = require('../../models/Product');
+const { hashPassword } = require('../../utils/authUtils');
 
 const demoFarmers = [
   {
@@ -56,7 +54,7 @@ const productsByCategory = {
 
 const seedDemoData = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await connectDB();
 
     const farmerRole = await Role.findOne({ roleName: 'Farmer' });
     if (!farmerRole) throw new Error('Farmer role not found — run seedRoles.js first');

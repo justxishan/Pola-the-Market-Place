@@ -1,9 +1,6 @@
-const addressService = require('../services/addressService');
 
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const addressService = require('../services/addressService');
+const handleError = require('../utils/handleError');
 
 // @route GET /api/customer/addresses (Customer)
 exports.listAddresses = async (req, res) => {

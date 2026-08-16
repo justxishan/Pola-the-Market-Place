@@ -1,9 +1,5 @@
 const messageService = require('../services/messageService');
-
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const handleError = require('../utils/handleError');
 
 // @route GET /api/farmers/conversations (Farmer)
 exports.getFarmerConversations = async (req, res) => {

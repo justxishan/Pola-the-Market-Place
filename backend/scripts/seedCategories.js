@@ -1,14 +1,12 @@
-const mongoose = require('mongoose');
-const dns = require('dns');
+
 require('dotenv').config();
+const connectDB = require('../../config/db');
 
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-const Category = require('./models/Category');
+const Category = require('../../models/Category');
 
 const seedCategories = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await connectDB();
 
     const categories = [
       { categoryName: 'Vegetables', description: 'Fresh farm vegetables' },

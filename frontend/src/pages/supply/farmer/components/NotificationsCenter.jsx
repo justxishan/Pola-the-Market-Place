@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, CheckCheck, ShoppingBag, MessageSquare, Megaphone } from 'lucide-react';
-import { fetchNotifications, markAllNotificationsRead } from '../../../../api/customer';
+import { fetchNotifications, markAllNotificationsRead } from '../../../../api/notifications';
 
 // Batch 7 (Frontend Wiring Plan) / step 4. This is the COMPACT dashboard
 // widget (components/NotificationsCenter.jsx) — a different, simpler

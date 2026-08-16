@@ -4,50 +4,13 @@
 // pagination reads oldest-first, and markConversationRead only flips the
 // customer's messages.
 const { connect, closeAndClear, clearAll } = require('./setup/mongoMemory');
+const { makeFarmer, makeCustomer } = require('./setup/factories');
 
-const User = require('../models/User');
-const Role = require('../models/Role');
-const Farmer = require('../models/Farmer');
-const Customer = require('../models/Customer');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const Notification = require('../models/Notification');
 
 const messageService = require('../services/messageService');
-
-let userCounter = 0;
-const uniqueEmail = (label) => `${label}-${++userCounter}@example.com`;
-
-async function makeUser(label, roleName) {
-  const role = await Role.findOneAndUpdate(
-    { roleName },
-    { roleName },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  const email = uniqueEmail(label);
-  return User.create({
-    roleId: role._id,
-    username: email.split('@')[0],
-    firstName: 'Test',
-    lastName: roleName,
-    email,
-    password: 'not-checked-by-this-test',
-    mobileNumber: '0770000001',
-    termsAccepted: true
-  });
-}
-
-async function makeFarmer(label = 'farmer') {
-  const farmerUser = await makeUser(label, 'Farmer');
-  const farmer = await Farmer.create({ userId: farmerUser._id, farmName: `Test Farm ${userCounter}` });
-  return { farmerUser, farmer };
-}
-
-async function makeCustomer(label = 'customer') {
-  const customerUser = await makeUser(label, 'Customer');
-  const customer = await Customer.create({ userId: customerUser._id });
-  return { customerUser, customer };
-}
 
 async function makeConversation(farmer, customer, overrides = {}) {
   return Conversation.create({

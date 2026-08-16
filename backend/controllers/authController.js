@@ -1,4 +1,6 @@
+
 const authService = require('../services/authService');
+const handleError = require('../utils/handleError');
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
@@ -6,18 +8,12 @@ const authService = require('../services/authService');
 exports.registerUser = async (req, res) => {
   try {
     const result = await authService.registerUser(req.body);
-    
+
     res.status(201).json({
       message: 'Registration successful',
       ...result
     });
-  } catch (error) {
-    const statusCode = error.statusCode || 500;
-    res.status(statusCode).json({ 
-      message: error.message || 'Server error', 
-      error: error.message 
-    });
-  }
+  } catch (error) { handleError(res, error); }
 };
 
 // @desc    Login user
@@ -27,18 +23,12 @@ exports.loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
     const result = await authService.loginUser(email, password);
-    
+
     res.json({
       message: 'Login successful',
       ...result
     });
-  } catch (error) {
-    const statusCode = error.statusCode || 500;
-    res.status(statusCode).json({ 
-      message: error.message || 'Server error', 
-      error: error.message 
-    });
-  }
+  } catch (error) { handleError(res, error); }
 };
 
 // @desc    Request a password-reset OTP for the given email
@@ -48,13 +38,7 @@ exports.forgotPassword = async (req, res) => {
   try {
     const result = await authService.forgotPassword(req.body.email);
     res.json(result);
-  } catch (error) {
-    const statusCode = error.statusCode || 500;
-    res.status(statusCode).json({
-      message: error.message || 'Server error',
-      error: error.message
-    });
-  }
+  } catch (error) { handleError(res, error); }
 };
 
 // @desc    Complete a password reset using the OTP sent by forgot-password
@@ -65,11 +49,5 @@ exports.resetPassword = async (req, res) => {
     const { email, otp, newPassword } = req.body;
     const result = await authService.resetPassword(email, otp, newPassword);
     res.json(result);
-  } catch (error) {
-    const statusCode = error.statusCode || 500;
-    res.status(statusCode).json({
-      message: error.message || 'Server error',
-      error: error.message
-    });
-  }
+  } catch (error) { handleError(res, error); }
 };

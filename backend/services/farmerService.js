@@ -1,14 +1,9 @@
-
 const Farmer = require('../models/Farmer');
 const { deleteUploadedFile } = require('../middlewares/upload');
+const { notFound } = require('../utils/httpErrors');
+const { getFarmerOrThrow } = require('../utils/ownership');
 
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
-
-exports.getMyProfile = async (userId) => {
-  const farmer = await Farmer.findOne({ userId });
-  if (!farmer) throw notFound('Farmer profile not found');
-  return farmer;
-};
+exports.getMyProfile = (userId) => getFarmerOrThrow(userId);
 
 // PUT /api/farmers/me — the "fill in the rest" step after a light registration.
 // Validated by farmerProfileSchema, which requires every field, so a
@@ -69,8 +64,7 @@ exports.removeVerificationDocument = async (userId, documentUrl) => {
 // no Admin backend exists to set one — so this only surfaces what
 // actually exists on the model today.
 exports.getVerificationStatus = async (userId) => {
-  const farmer = await Farmer.findOne({ userId }, 'verificationStatus verificationDocuments');
-  if (!farmer) throw notFound('Farmer profile not found');
+  const farmer = await getFarmerOrThrow(userId, 'verificationStatus verificationDocuments');
   return {
     verificationStatus: farmer.verificationStatus,
     verificationDocuments: farmer.verificationDocuments

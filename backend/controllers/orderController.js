@@ -1,9 +1,6 @@
-const orderService = require('../services/orderService');
 
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const orderService = require('../services/orderService');
+const handleError = require('../utils/handleError');
 
 // @route POST /api/orders (Customer)
 // Phase 2 / Step 2.1: a cart spanning multiple farmers is split into one

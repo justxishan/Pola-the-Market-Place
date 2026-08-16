@@ -1,9 +1,5 @@
 const analyticsService = require('../services/analyticsService');
-
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const handleError = require('../utils/handleError');
 
 // @route GET /api/farmers/analytics/sales (Farmer)
 // Query: ?from=&to= (ISO date strings, both optional)

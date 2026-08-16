@@ -3,6 +3,7 @@
 // mutation with real security implications (account-enumeration, OTP
 // validation) that was previously entirely fake on the frontend.
 const { connect, closeAndClear, clearAll } = require('./setup/mongoMemory');
+const { uniqueEmail } = require('./setup/factories');
 
 const User = require('../models/User');
 const Role = require('../models/Role');
@@ -10,9 +11,6 @@ const OTP = require('../models/OTP');
 const authService = require('../services/authService');
 const emailService = require('../services/emailService');
 const { hashPassword, comparePassword } = require('../utils/authUtils');
-
-let userCounter = 0;
-const uniqueEmail = (label) => `${label}-${++userCounter}@example.com`;
 
 async function makeUser(email, password = 'OldPassw0rd!') {
   const role = await Role.findOneAndUpdate(

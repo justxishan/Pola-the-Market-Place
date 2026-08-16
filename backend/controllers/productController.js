@@ -1,10 +1,7 @@
+
 const productService = require('../services/productService');
 const { PRODUCT_IMAGE_URL_PREFIX, deleteUploadedFile } = require('../middlewares/upload');
-
-const handleError = (res, error) => {
-  const statusCode = error.statusCode || 500;
-  res.status(statusCode).json({ message: error.message || 'Server error', error: error.message });
-};
+const handleError = require('../utils/handleError');
 
 // @route POST /api/products (Farmer)
 exports.createProduct = async (req, res) => {

@@ -1,6 +1,6 @@
-const DeliveryPartner = require('../models/DeliveryPartner');
 
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
+const DeliveryPartner = require('../models/DeliveryPartner');
+const { notFound } = require('../utils/httpErrors');
 
 exports.getMyProfile = async (userId) => {
   const partner = await DeliveryPartner.findOne({ userId });

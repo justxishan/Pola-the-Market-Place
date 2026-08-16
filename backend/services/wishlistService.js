@@ -1,13 +1,5 @@
-const Customer = require('../models/Customer');
 const Wishlist = require('../models/Wishlist');
-
-const notFound = (msg) => { const e = new Error(msg); e.statusCode = 404; return e; };
-
-const getCustomerOrThrow = async (userId) => {
-  const customer = await Customer.findOne({ userId });
-  if (!customer) throw notFound('Customer profile not found');
-  return customer;
-};
+const { getCustomerOrThrow } = require('../utils/ownership');
 
 // Populated the same way productService.getProduct populates a single
 // product, so the frontend can reuse the same normalizeProduct() util that

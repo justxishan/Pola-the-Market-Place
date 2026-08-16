@@ -1,3 +1,4 @@
+
 const User = require('../models/User');
 const Role = require('../models/Role');
 const Customer = require('../models/Customer');
@@ -6,6 +7,7 @@ const DeliveryPartner = require('../models/DeliveryPartner');
 const Admin = require('../models/Admin');
 const { hashPassword, comparePassword, generateToken } = require('../utils/authUtils');
 const otpService = require('./otpService');
+const { badRequest, unauthorized } = require('../utils/httpErrors');
 
 // Registration no longer requires a username field on the form. If one wasn't
 // given, derive it from the email and make sure it's unique.
@@ -37,16 +39,12 @@ exports.registerUser = async (userData) => {
   if (username) orConditions.push({ username });
   const userExists = await User.findOne({ $or: orConditions });
   if (userExists) {
-    const error = new Error('User already exists with this email or username');
-    error.statusCode = 400;
-    throw error;
+    throw badRequest('User already exists with this email or username');
   }
 
   const role = await Role.findOne({ roleName });
   if (!role) {
-    const error = new Error(`Role '${roleName}' does not exist`);
-    error.statusCode = 400;
-    throw error;
+    throw badRequest(`Role '${roleName}' does not exist`);
   }
 
   const hashedPassword = await hashPassword(password);
@@ -89,16 +87,12 @@ exports.registerUser = async (userData) => {
 exports.loginUser = async (email, password) => {
   const user = await User.findOne({ email }).populate('roleId');
   if (!user) {
-    const error = new Error('Invalid credentials');
-    error.statusCode = 401;
-    throw error;
+    throw unauthorized('Invalid credentials');
   }
 
   const isMatch = await comparePassword(password, user.password);
   if (!isMatch) {
-    const error = new Error('Invalid credentials');
-    error.statusCode = 401;
-    throw error;
+    throw unauthorized('Invalid credentials');
   }
 
   user.lastLogin = new Date();
@@ -145,9 +139,7 @@ exports.resetPassword = async (email, otp, newPassword) => {
   if (!user) {
     // Same shape/status as an invalid-OTP failure below — don't let a
     // non-existent email produce a distinguishably different error.
-    const error = new Error('Invalid or expired code. Please request a new one.');
-    error.statusCode = 400;
-    throw error;
+    throw badRequest('Invalid or expired code. Please request a new one.');
   }
 
   // otpService.verifyOTP throws plain Errors without a statusCode (they're
