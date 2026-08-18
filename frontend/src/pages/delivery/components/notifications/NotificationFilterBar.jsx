@@ -1,7 +1,12 @@
 import React from 'react';
 import { Search, X } from 'lucide-react';
 
-const TYPE_FILTERS = ['All', 'delivery', 'payment', 'account', 'rating'];
+// Batch 3. backend/models/Notification.js only tracks
+// `type: 'order' | 'promo' | 'chat' | 'system'` — not the mock's richer
+// delivery/payment/account/rating taxonomy, which has no backend
+// equivalent. Same fix Farmer's useNotificationLogic.js already applied
+// to this exact mismatch for its own portal.
+const TYPE_FILTERS = ['All', 'order', 'promo', 'chat', 'system'];
 
 export default function NotificationFilterBar({
   searchQuery, setSearchQuery,

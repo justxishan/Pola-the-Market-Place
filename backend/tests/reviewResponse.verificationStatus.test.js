@@ -1,3 +1,4 @@
+
 // Batch 5 — Review responses + verification status endpoint.
 // Covers: a farmer can't respond to a review on someone else's product
 // (BOLA), a posted response shows up in getProductReviews, a review can
@@ -158,9 +159,14 @@ describe('farmerService.getVerificationStatus (Batch 5)', () => {
     });
 
     const status = await farmerService.getVerificationStatus(farmerUser._id);
+    // Admin Portal Batch 5: getVerificationStatus now also returns
+    // verificationRejectionReason (null here since this farmer was never
+    // rejected) — see adminService.rejectFarmer, the first thing that
+    // ever sets this field.
     expect(status).toEqual({
       verificationStatus: 'Approved',
-      verificationDocuments: ['/uploads/documents/proof.pdf']
+      verificationDocuments: ['/uploads/documents/proof.pdf'],
+      verificationRejectionReason: null
     });
   });
 

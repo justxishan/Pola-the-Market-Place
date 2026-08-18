@@ -35,4 +35,12 @@ const rejectOrderSchema = z.object({
   reason: z.string().trim().min(1, 'A reason is required when rejecting an order').max(300, 'Reason must be 300 characters or fewer')
 });
 
-module.exports = { placeOrderSchema, cancelOrderSchema, rejectOrderSchema };
+// Delivery Portal Batch 3. POST /api/orders/:id/delivery-rating (Customer).
+// comment is optional — a bare star rating with no text is a normal,
+// complete submission; nothing downstream requires one.
+const deliveryRatingSchema = z.object({
+  rating: z.number().int().min(1, 'Rating must be between 1 and 5').max(5, 'Rating must be between 1 and 5'),
+  comment: z.string().trim().max(500, 'Comment must be 500 characters or fewer').optional()
+});
+
+module.exports = { placeOrderSchema, cancelOrderSchema, rejectOrderSchema, deliveryRatingSchema };

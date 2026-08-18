@@ -35,7 +35,7 @@ export default function NotificationList({ notifications = [], onMarkRead, onMar
       </div>
       <div className="divide-y divide-slate-100">
         {notifications.map((n) => (
-          <NotificationItem key={n.notificationId} notification={n} onMarkRead={onMarkRead} />
+          <NotificationItem key={n._id} notification={n} onMarkRead={onMarkRead} />
         ))}
       </div>
     </div>

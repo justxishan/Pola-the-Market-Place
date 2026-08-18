@@ -413,6 +413,12 @@ exports.prepareOrder = async (userId, orderId) => {
 };
 
 // @route PATCH /api/farmers/orders/:id/dispatch — Preparing -> OutForDelivery
+//
+// Delivery Portal Batch 1 (retrofit): entering 'OutForDelivery' is also what
+// makes a PolaLogistics order visible in the delivery partner pool — see the
+// deliveryMethod/deliveryPartnerId/deliveryStatus ADR in models/Order.js.
+// SelfPickup orders skip this entirely and stay 'NotApplicable' for their
+// whole lifecycle, since no delivery partner is ever involved for those.
 exports.dispatchOrder = async (userId, orderId) => {
   const farmer = await getFarmerOrThrow(userId);
 
@@ -421,6 +427,9 @@ exports.dispatchOrder = async (userId, orderId) => {
 
   assertValidTransition(order.orderStatus, 'OutForDelivery');
   order.orderStatus = 'OutForDelivery';
+  if (order.deliveryMethod === 'PolaLogistics') {
+    order.deliveryStatus = 'Unassigned';
+  }
   await order.save();
 
   await notifyCustomer(
@@ -428,6 +437,51 @@ exports.dispatchOrder = async (userId, orderId) => {
     'Order Out for Delivery',
     'Your order is out for delivery.'
   );
+
+  return order;
+};
+
+// ---------------------------------------------------------------------------
+// Delivery Portal Batch 3 — Customer-submitted delivery rating
+// ---------------------------------------------------------------------------
+//
+// This lives here, not in deliveryService.js, because it's a Customer-owned
+// action on their own Order (same ownership shape as cancelOrder/getOrderById
+// right above) — deliveryService.js's own functions are all scoped to
+// { deliveryPartnerId } for the partner's side of an assignment, and this
+// isn't that. The one piece that DOES belong to deliveryService.js (updating
+// DeliveryPartner.averageRating) is delegated to it via recordRating(),
+// keeping this function from needing to know that model's internals.
+const deliveryService = require('./deliveryService');
+
+// @route POST /api/orders/:id/delivery-rating (Customer, owner only)
+// Requires orderStatus === 'Delivered' — rating something still in transit,
+// or an order that used SelfPickup / was Cancelled, doesn't make sense (no
+// delivery partner was ever meaningfully involved). One rating per order:
+// deliveryRating starts null and this only ever fires once per order from
+// the frontend, but the check below also guards the API itself against a
+// second submission silently overwriting the first.
+exports.submitDeliveryRating = async (userId, orderId, { rating, comment }) => {
+  const customer = await getCustomerOrThrow(userId);
+
+  const order = await Order.findOne({ _id: orderId, customerId: customer._id });
+  if (!order) throw notFound('Order not found');
+
+  if (order.orderStatus !== 'Delivered') {
+    throw badRequest('You can only rate a delivery once the order has been delivered');
+  }
+  if (order.deliveryRating !== null) {
+    throw badRequest('This delivery has already been rated');
+  }
+  if (!order.deliveryPartnerId) {
+    throw badRequest('This order has no delivery partner to rate');
+  }
+
+  order.deliveryRating = rating;
+  order.deliveryRatingComment = comment || null;
+  await order.save();
+
+  await deliveryService.recordRating(order.deliveryPartnerId, rating);
 
   return order;
 };

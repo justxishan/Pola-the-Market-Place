@@ -1,7 +1,20 @@
 import React from 'react';
-import { Truck, PackageCheck, Clock } from 'lucide-react';
+import { Truck } from 'lucide-react';
 
-export default function DeliveryWelcomeHero({ partnerName = "Kasun", onNavigate }) {
+// Batch 4 (Delivery Dashboard Home) / step 3. `partnerName` now arrives as
+// a real prop from DashboardHome (pulled from AuthContext) — the "Kasun"
+// default here only ever shows for a split second before that prop lands,
+// or if this component is ever rendered standalone in a test/story.
+//
+// Also dropped: the fabricated "3 deliveries assigned / 2 pickups pending"
+// line and the "Completed Today: 5 / Next Pickup: 15 min" info chips the
+// old mock hardcoded. There's no backend endpoint for a same-day-only
+// breakdown, and DeliveryKpiOverview (rendered immediately below this
+// component on the real dashboard) already shows the accurate real
+// numbers it can derive — duplicating a second fetch here just to re-show
+// a subset of the same data would be redundant, not wiring it. Same
+// reasoning Farmer's WelcomeHero.jsx already applied.
+export default function DeliveryWelcomeHero({ partnerName = "Partner", onNavigate }) {
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good Morning';
@@ -25,18 +38,8 @@ export default function DeliveryWelcomeHero({ partnerName = "Kasun", onNavigate 
             {getGreeting()}, {partnerName}! 🚚
           </h1>
           <p className="text-blue-100/90 text-sm leading-relaxed">
-            <span className="font-bold text-white">3 deliveries</span> assigned today,{' '}
-            <span className="font-bold text-amber-300">2 pickups</span> still pending.
+            Here's your delivery activity — check your KPIs below for today's queue and earnings.
           </p>
-
-          <div className="pt-2 flex flex-wrap gap-4 text-xs font-medium text-blue-200">
-            <div className="flex items-center gap-1.5 bg-blue-950/40 px-3 py-1.5 rounded-lg border border-blue-800/50">
-              <PackageCheck size={14} className="text-emerald-400" /> Completed Today: <strong className="text-white">5</strong>
-            </div>
-            <div className="flex items-center gap-1.5 bg-blue-950/40 px-3 py-1.5 rounded-lg border border-blue-800/50">
-              <Clock size={14} className="text-amber-400" /> Next Pickup: <strong className="text-white">15 min</strong>
-            </div>
-          </div>
         </div>
 
         <button

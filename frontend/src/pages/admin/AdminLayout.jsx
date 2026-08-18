@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 
+import { AuthContext } from '../../context/AuthContext';
 import DashboardHome from './pages/DashboardHome';
 import UserManagementHub from './pages/UserManagementHub';
 import FarmerVerification from './pages/FarmerVerification';
@@ -21,9 +22,20 @@ import OrderOversightHub from './pages/OrderOversightHub';
 import AnalyticsHub from './pages/AnalyticsHub';
 import SystemAdministration from './pages/SystemAdministration';
 
+// Batch 10 (Admin Dashboard Home) — the "Logged in as Admin" sidebar label
+// and "AD" header avatar were the last two hardcoded identity placeholders
+// left in the Admin portal (every page-level component already reads real
+// data by this point). Both now come from AuthContext, same source
+// DashboardHome uses for the welcome hero's greeting.
 export default function AdminLayout({ onLogout }) {
+  const { user } = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const adminName = user ? `${user.firstName} ${user.lastName}` : 'Admin';
+  const adminInitials = user
+    ? `${(user.firstName || '')[0] || ''}${(user.lastName || '')[0] || ''}`.toUpperCase() || 'AD'
+    : 'AD';
 
   const navigationItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -34,14 +46,6 @@ export default function AdminLayout({ onLogout }) {
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'system', label: 'System', icon: SettingsIcon },
   ];
-
-  // Placeholder for pages not yet built (Steps 3-9)
-  const ComingSoon = ({ label }) => (
-    <div className="flex flex-col items-center justify-center h-64 text-slate-400 gap-2 bg-white rounded-2xl border border-slate-200">
-      <p className="text-sm font-semibold">{label}</p>
-      <p className="text-xs">Coming in a later build step</p>
-    </div>
-  );
 
   const renderActivePage = () => {
     switch (activeTab) {
@@ -122,7 +126,7 @@ export default function AdminLayout({ onLogout }) {
         <div className="border-t border-red-900/40 pt-3 mt-4">
           <div className="px-3 py-1 mb-1">
             <p className="text-[10px] text-slate-400 uppercase tracking-wider">Logged in as</p>
-            <p className="text-sm font-semibold text-white truncate">Admin</p>
+            <p className="text-sm font-semibold text-white truncate">{adminName}</p>
           </div>
           <button
             onClick={onLogout}
@@ -149,7 +153,7 @@ export default function AdminLayout({ onLogout }) {
               <Bell size={20} />
             </button>
             <div className="w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center font-bold shadow-sm">
-              AD
+              {adminInitials}
             </div>
           </div>
         </header>

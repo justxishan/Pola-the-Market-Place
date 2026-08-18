@@ -1,3 +1,4 @@
+
 // Cleanup Phase 2. One canonical way to look up the profile that "owns" a
 // request and 404 if it doesn't exist. Before this, the same 2-line
 // pattern (`Farmer.findOne({ userId }); if (!farmer) throw notFound(...)`)
@@ -11,13 +12,19 @@
 // doing that — this only removes the duplicated lookup-or-404, not any
 // per-caller behavior.
 //
-// DeliveryPartner intentionally has no helper here yet — the Delivery
-// backend isn't built out yet (see deliveryService.js), so a
-// `getDeliveryPartnerOrThrow` would be a speculative fourth copy rather than
-// a real de-duplication. Add it here first, the same way this file replaced
-// the Farmer/Customer copies, once that backend actually needs it.
+// Delivery Portal Batch 1: getDeliveryPartnerOrThrow added here, following
+// the exact same pattern as Farmer/Customer above — this used to be a
+// speculative fourth copy (per the note this file carried before), but the
+// Delivery backend needs it now.
+//
+// Admin Portal Batch 5: getAdminOrThrow added the same way — every
+// adminService function that needs the calling admin's own Admin document
+// (e.g. to stamp createdBy on a future createAdmin) goes through this
+// instead of a local Admin.findOne({ userId }) inline check.
 const Farmer = require('../models/Farmer');
 const Customer = require('../models/Customer');
+const DeliveryPartner = require('../models/DeliveryPartner');
+const Admin = require('../models/Admin');
 const { notFound } = require('./httpErrors');
 
 const getFarmerOrThrow = async (userId, projection) => {
@@ -32,4 +39,16 @@ const getCustomerOrThrow = async (userId, projection) => {
   return customer;
 };
 
-module.exports = { getFarmerOrThrow, getCustomerOrThrow };
+const getDeliveryPartnerOrThrow = async (userId, projection) => {
+  const partner = await DeliveryPartner.findOne({ userId }, projection);
+  if (!partner) throw notFound('Delivery partner profile not found');
+  return partner;
+};
+
+const getAdminOrThrow = async (userId, projection) => {
+  const admin = await Admin.findOne({ userId }, projection);
+  if (!admin) throw notFound('Admin profile not found');
+  return admin;
+};
+
+module.exports = { getFarmerOrThrow, getCustomerOrThrow, getDeliveryPartnerOrThrow, getAdminOrThrow };

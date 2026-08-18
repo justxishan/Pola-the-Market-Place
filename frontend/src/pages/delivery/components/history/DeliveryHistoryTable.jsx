@@ -24,7 +24,6 @@ export default function DeliveryHistoryTable({ history }) {
               <th className="p-3.5">Customer</th>
               <th className="p-3.5">Drop-off</th>
               <th className="p-3.5">Date</th>
-              <th className="p-3.5">Distance</th>
               <th className="p-3.5">Earnings</th>
               <th className="p-3.5">Rating</th>
             </tr>
@@ -33,20 +32,25 @@ export default function DeliveryHistoryTable({ history }) {
             {history.map((h) => (
               <tr key={h.deliveryId} className="hover:bg-slate-50/90 transition">
                 <td className="p-3.5">
-                  <span className="font-bold text-slate-900 block text-sm">{h.orderId}</span>
-                  <span className="text-[10px] text-slate-400 font-mono">ID: {h.deliveryId}</span>
+                  {/* deliveryId and orderId are always the same value — this app
+                      has no separate Delivery entity, see Batch 1's ADR in
+                      models/Order.js — so there's nothing distinct to show below it. */}
+                  <span className="font-bold text-slate-900 block text-sm">{String(h.orderId).slice(-8).toUpperCase()}</span>
                 </td>
                 <td className="p-3.5 text-slate-800 font-bold">{h.customerName}</td>
                 <td className="p-3.5 text-[11px] text-slate-600 max-w-xs">{h.dropoffAddress}</td>
                 <td className="p-3.5 text-slate-600">
                   {new Date(h.completedDate).toLocaleDateString('en-LK', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </td>
-                <td className="p-3.5 text-slate-600">{h.distance}</td>
                 <td className="p-3.5 font-bold text-slate-800">LKR {h.earnings.toLocaleString()}</td>
                 <td className="p-3.5">
-                  <span className="flex items-center gap-1 text-amber-600 font-bold">
-                    <Star size={12} className="fill-amber-500 text-amber-500" /> {h.customerRating}.0
-                  </span>
+                  {h.customerRating != null ? (
+                    <span className="flex items-center gap-1 text-amber-600 font-bold">
+                      <Star size={12} className="fill-amber-500 text-amber-500" /> {h.customerRating}.0
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-slate-400 font-semibold">Not rated yet</span>
+                  )}
                 </td>
               </tr>
             ))}

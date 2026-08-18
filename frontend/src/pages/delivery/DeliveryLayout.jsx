@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import {
   LayoutDashboard,
   PackageCheck,
@@ -12,17 +12,34 @@ import {
   X
 } from 'lucide-react';
 
+import { AuthContext } from '../../context/AuthContext';
 import DashboardHome from './DashboardHome';
 import AssignedDeliveries from './pages/AssignedDeliveries';
 import DeliveryRoute from './pages/DeliveryRoute';
-import DeliveryHistory from './pages/DeliveryHistory';
-import DeliveryProfile from './pages/DeliveryProfile';
 import DeliveryIssues from './pages/DeliveryIssues';
-import DeliveryNotifications from './pages/DeliveryNotifications';
+// BUGFIX: History/Notifications/Profile were importing from ./pages/ — a
+// stale, mock-data duplicate of each file left over from before these
+// three were wired to the real backend in Batch 3. The correctly wired
+// versions (real GET/PATCH calls, loading/error states) live one level up
+// at frontend/src/pages/delivery/*.jsx and were sitting unused. Pointing
+// here at the real ones; the stale ./pages/ trio is now dead code and
+// safe to delete.
+import DeliveryHistory from './DeliveryHistory';
+import DeliveryProfile from './DeliveryProfile';
+import DeliveryNotifications from './DeliveryNotifications';
 
+// Batch 4 (Delivery Dashboard Home) — the sidebar/header used to hardcode
+// "Delivery Partner" with no real name anywhere. Same fix as FarmerLayout:
+// pull `user` from AuthContext and derive a display name + initials from
+// firstName/lastName, falling back to a generic label only if those are
+// ever missing.
 export default function DeliveryLayout({ onLogout }) {
+  const { user } = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Delivery Partner';
+  const initials = displayName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() || 'D';
 
   const navigationItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -33,14 +50,6 @@ export default function DeliveryLayout({ onLogout }) {
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'profile', label: 'Profile & Vehicle', icon: UserCircle },
   ];
-
-  // Placeholder for pages not yet built (Steps 3-9)
-  const ComingSoon = ({ label }) => (
-    <div className="flex flex-col items-center justify-center h-64 text-slate-400 gap-2 bg-white rounded-2xl border border-slate-200">
-      <p className="text-sm font-semibold">{label}</p>
-      <p className="text-xs">Coming in a later build step</p>
-    </div>
-  );
 
   const renderActivePage = () => {
     switch (activeTab) {
@@ -116,7 +125,7 @@ export default function DeliveryLayout({ onLogout }) {
         <div className="border-t border-blue-900/40 pt-3 mt-4">
           <div className="px-3 py-1 mb-1">
             <p className="text-[10px] text-slate-400 uppercase tracking-wider">Logged in as</p>
-            <p className="text-sm font-semibold text-white truncate">Delivery Partner</p>
+            <p className="text-sm font-semibold text-white truncate">{displayName}</p>
           </div>
           <button
             onClick={onLogout}
@@ -130,10 +139,22 @@ export default function DeliveryLayout({ onLogout }) {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
-        <header className="bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 py-4 sticky top-0 z-30 hidden md:block">
+        <header className="bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 py-4 sticky top-0 z-30 hidden md:flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-800 capitalize">
             {navigationItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
           </h2>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setActiveTab('notifications')}
+              className="relative p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition"
+            >
+              <Bell size={20} />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-500"></span>
+            </button>
+            <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm">
+              {initials}
+            </div>
+          </div>
         </header>
 
         <div className="p-4 md:p-6 flex-1">

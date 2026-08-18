@@ -1,4 +1,3 @@
-
 const orderService = require('../services/orderService');
 const handleError = require('../utils/handleError');
 
@@ -35,6 +34,14 @@ exports.cancelOrder = async (req, res) => {
   try {
     const order = await orderService.cancelOrder(req.user._id, req.params.id, req.body.reason);
     res.json({ message: 'Order cancelled', order });
+  } catch (error) { handleError(res, error); }
+};
+
+// @route POST /api/orders/:id/delivery-rating (Customer, owner only)
+exports.submitDeliveryRating = async (req, res) => {
+  try {
+    const order = await orderService.submitDeliveryRating(req.user._id, req.params.id, req.body);
+    res.status(201).json({ message: 'Delivery rated', order });
   } catch (error) { handleError(res, error); }
 };
 

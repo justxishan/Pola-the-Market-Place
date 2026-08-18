@@ -1,3 +1,4 @@
+
 const Farmer = require('../models/Farmer');
 const { deleteUploadedFile } = require('../middlewares/upload');
 const { notFound } = require('../utils/httpErrors');
@@ -60,13 +61,16 @@ exports.removeVerificationDocument = async (userId, documentUrl) => {
 // @route GET /api/farmers/verification-status (Farmer)
 // Exposes verificationStatus (Pending/Approved/Rejected) plus the
 // documents already on file, so the farmer can see where their
-// application stands. There's no rejection-reason field on Farmer yet —
-// no Admin backend exists to set one — so this only surfaces what
-// actually exists on the model today.
+// application stands.
+//
+// Admin Portal Batch 5: now also surfaces verificationRejectionReason —
+// adminService.rejectFarmer is the first (and only) thing that ever sets
+// it, so this field was always null before this batch existed.
 exports.getVerificationStatus = async (userId) => {
-  const farmer = await getFarmerOrThrow(userId, 'verificationStatus verificationDocuments');
+  const farmer = await getFarmerOrThrow(userId, 'verificationStatus verificationDocuments verificationRejectionReason');
   return {
     verificationStatus: farmer.verificationStatus,
-    verificationDocuments: farmer.verificationDocuments
+    verificationDocuments: farmer.verificationDocuments,
+    verificationRejectionReason: farmer.verificationRejectionReason
   };
 };

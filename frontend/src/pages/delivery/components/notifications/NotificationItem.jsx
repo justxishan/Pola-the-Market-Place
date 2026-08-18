@@ -1,11 +1,17 @@
 import React from 'react';
-import { Truck, Wallet, UserCircle, Star, Bell, Circle } from 'lucide-react';
+import { Truck, Megaphone, MessageCircle, Bell, Circle } from 'lucide-react';
 
+// Batch 3. Mapped onto the real Notification.type enum (order/promo/chat/
+// system) instead of the mock's delivery/payment/account/rating labels —
+// same mismatch, same fix Farmer's useNotificationLogic.js already applied.
+// Every notification this portal's own backend fires (Batches 1-2:
+// assignment, completion) uses type 'order', so that's the icon a Delivery
+// partner will see for nearly everything in practice.
 const TYPE_META = {
-  delivery: { icon: Truck, bg: 'bg-blue-100', color: 'text-blue-700' },
-  payment: { icon: Wallet, bg: 'bg-teal-100', color: 'text-teal-700' },
-  account: { icon: UserCircle, bg: 'bg-amber-100', color: 'text-amber-700' },
-  rating: { icon: Star, bg: 'bg-purple-100', color: 'text-purple-700' },
+  order: { icon: Truck, bg: 'bg-blue-100', color: 'text-blue-700' },
+  promo: { icon: Megaphone, bg: 'bg-teal-100', color: 'text-teal-700' },
+  chat: { icon: MessageCircle, bg: 'bg-purple-100', color: 'text-purple-700' },
+  system: { icon: Bell, bg: 'bg-amber-100', color: 'text-amber-700' },
 };
 
 function timeAgo(dateStr) {
@@ -19,12 +25,12 @@ function timeAgo(dateStr) {
 }
 
 export default function NotificationItem({ notification, onMarkRead }) {
-  const meta = TYPE_META[notification.notificationType] || { icon: Bell, bg: 'bg-slate-100', color: 'text-slate-600' };
+  const meta = TYPE_META[notification.type] || { icon: Bell, bg: 'bg-slate-100', color: 'text-slate-600' };
   const Icon = meta.icon;
 
   return (
     <div
-      onClick={() => !notification.isRead && onMarkRead(notification.notificationId)}
+      onClick={() => !notification.isRead && onMarkRead(notification._id)}
       className={`p-4 flex items-start gap-3 transition cursor-pointer ${
         notification.isRead ? 'hover:bg-slate-50/80' : 'bg-blue-50/50 hover:bg-blue-50'
       }`}

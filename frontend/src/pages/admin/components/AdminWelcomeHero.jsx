@@ -1,7 +1,22 @@
 import React from 'react';
-import { ShieldCheck, AlertTriangle, TrendingUp } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
-export default function AdminWelcomeHero({ adminName = "Dilani", onNavigate }) {
+// Batch 10 (Admin Dashboard Home) — final glue pass, same shape as
+// Delivery Batch 4's DeliveryWelcomeHero. `adminName` now arrives as a real
+// prop from DashboardHome (pulled from AuthContext) — the "Admin" default
+// here only ever shows for a split second before that prop lands, or if
+// this component is ever rendered standalone in a test/story.
+//
+// Also dropped: the fabricated "6 farmer verifications and 3 open
+// disputes" line and the "Platform GMV Today / Pending Approvals" info
+// chips the old mock hardcoded. There's no backend endpoint for a
+// same-day-only breakdown, and PlatformKpiOverview (rendered immediately
+// below this component on the real dashboard) already shows the accurate
+// real numbers it can derive — duplicating a second fetch here just to
+// re-show a subset of the same data would be redundant, not wiring it.
+// Same reasoning Delivery's DeliveryWelcomeHero.jsx and Farmer's
+// WelcomeHero.jsx already applied.
+export default function AdminWelcomeHero({ adminName = "Admin", onNavigate }) {
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good Morning';
@@ -25,18 +40,8 @@ export default function AdminWelcomeHero({ adminName = "Dilani", onNavigate }) {
             {getGreeting()}, {adminName}! 🛡️
           </h1>
           <p className="text-red-100/90 text-sm leading-relaxed">
-            <span className="font-bold text-white">6 farmer verifications</span> and{' '}
-            <span className="font-bold text-amber-300">3 open disputes</span> need your attention today.
+            Here's the platform at a glance — check your KPIs below for today's queues and activity.
           </p>
-
-          <div className="pt-2 flex flex-wrap gap-4 text-xs font-medium text-red-200">
-            <div className="flex items-center gap-1.5 bg-red-950/40 px-3 py-1.5 rounded-lg border border-red-800/50">
-              <TrendingUp size={14} className="text-emerald-400" /> Platform GMV Today: <strong className="text-white">LKR 1,240,500</strong>
-            </div>
-            <div className="flex items-center gap-1.5 bg-red-950/40 px-3 py-1.5 rounded-lg border border-red-800/50">
-              <AlertTriangle size={14} className="text-amber-400" /> Pending Approvals: <strong className="text-white">9</strong>
-            </div>
-          </div>
         </div>
 
         <button

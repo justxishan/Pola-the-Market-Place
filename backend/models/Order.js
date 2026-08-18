@@ -27,6 +27,33 @@ const mongoose = require('mongoose');
 // fulfillment logic. It's set even when a checkout only produces one order,
 // so the field is always populated and callers never have to branch on
 // "does this order have a group or not."
+//
+// ADR — Delivery Portal Batch 1 (deliveryMethod / deliveryPartnerId /
+// deliveryStatus).
+//
+// Why a separate deliveryStatus instead of extending orderStatus: orderStatus
+// is the FARMER's state machine and is driven entirely by the farmer up to
+// 'OutForDelivery'. Delivery execution (assigned -> picked up -> in transit
+// -> delivered) is a DIFFERENT actor's state machine layered on top of one
+// specific orderStatus value ('OutForDelivery'). Keeping them separate means
+// orderService's STATUS_TRANSITIONS guard doesn't need to know anything
+// about delivery partners, and deliveryService's own transition guard
+// doesn't need to know anything about Preparing/Confirmed. The two sync at
+// exactly one point: when deliveryStatus reaches 'Delivered', orderService
+// also flips orderStatus to 'Delivered' — the only place they touch.
+//
+// Pool model, not manager-assigned: matches the original spec ("delivery
+// partners can accept/reject assignments") and the frontend's existing
+// AcceptRejectModal.jsx. When a farmer dispatches an order (orderStatus ->
+// 'OutForDelivery'), deliveryStatus flips from 'NotApplicable' to
+// 'Unassigned' and the order becomes visible in every available delivery
+// partner's pool. First partner to accept claims it (deliveryPartnerId set,
+// deliveryStatus -> 'Assigned'); it disappears from everyone else's pool.
+// 'SelfPickup' orders never enter the pool (deliveryStatus stays
+// 'NotApplicable' for their whole lifecycle) — no delivery partner is ever
+// involved for those. placeOrder doesn't currently collect deliveryMethod
+// from the customer either; it defaults to 'PolaLogistics' for now, wiring
+// the customer-side choice is future work.
 const orderSchema = new mongoose.Schema({
   customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
   farmerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Farmer', required: true, index: true },
@@ -50,7 +77,23 @@ const orderSchema = new mongoose.Schema({
   notes: { type: String },
   // Phase 1 / Step 2 (Cancel Order): only set when orderStatus is 'Cancelled'.
   cancelReason: { type: String },
-  cancelledAt: { type: Date }
+  cancelledAt: { type: Date },
+  // Delivery Portal Batch 1 — see the ADR above.
+  deliveryMethod: { type: String, enum: ['SelfPickup', 'PolaLogistics'], default: 'PolaLogistics' },
+  deliveryPartnerId: { type: mongoose.Schema.Types.ObjectId, ref: 'DeliveryPartner', default: null, index: true },
+  deliveryStatus: {
+    type: String,
+    enum: ['NotApplicable', 'Unassigned', 'Assigned', 'PickedUp', 'InTransit', 'Delivered', 'Failed'],
+    default: 'NotApplicable',
+    index: true
+  },
+  // Delivery Portal Batch 3. Customer-submitted, once, only once orderStatus
+  // is 'Delivered' (see orderService.submitDeliveryRating). Kept directly on
+  // Order rather than a new collection — same reasoning as cancelReason/
+  // cancelledAt above: this is a simple single-rating-per-order MVP, not a
+  // reviews system, so a new collection would be overhead with no payoff yet.
+  deliveryRating: { type: Number, min: 1, max: 5, default: null },
+  deliveryRatingComment: { type: String, default: null }
 }, { timestamps: true });
 
 module.exports = mongoose.model('Order', orderSchema);

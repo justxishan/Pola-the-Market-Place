@@ -1,7 +1,22 @@
 import React from 'react';
 import { Eye, Ban, CheckCircle2, Users, BadgeCheck, ShieldCheck } from 'lucide-react';
 
-export default function UserTableView({ users, activeTab, onViewProfile, onToggleStatus }) {
+export default function UserTableView({ users, activeTab, loading, onViewProfile, onToggleStatus }) {
+  // Admin Portal Batch 6 — loading is new (the mock version never needed
+  // one; a real fetch does). Only shown while the table is otherwise empty
+  // so switching tabs/filters on an already-populated table doesn't flash
+  // this in place of the rows still on screen.
+  if (loading && users.length === 0) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-16 text-center space-y-3">
+        <div className="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto animate-pulse">
+          <Users size={28} />
+        </div>
+        <h4 className="text-base font-bold text-slate-800">Loading users…</h4>
+      </div>
+    );
+  }
+
   if (users.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200/80 p-16 text-center space-y-3">

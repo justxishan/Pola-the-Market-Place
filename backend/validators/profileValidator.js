@@ -21,6 +21,16 @@ const farmerProfileSchema = z.object({
 });
 
 // PUT /api/delivery/me — completes the DeliveryPartner sub-profile after a "light" registration
+//
+// Batch 3 fix: deliveryZones and preferredWorkingHours are real fields on
+// the DeliveryPartner model but were missing here. Since validateRequest
+// reassigns req.body to this schema's OWN parsed output (see its comment),
+// any field not listed here — even a real model field — was silently
+// stripped before ever reaching deliveryService.completeProfile. Both are
+// optional: a partner completing their profile for the first time may not
+// have decided on zones/hours yet, and VehicleDetailsForm.jsx's own comma-
+// separated `deliveryZones` field already produces `[]` for an empty input,
+// which should be an accepted (if not very useful) value, not a rejection.
 const deliveryProfileSchema = z.object({
   vehicleType: z.string().min(1, 'Vehicle type is required'),
   vehicleNumber: z.string().min(1, 'Vehicle registration number is required'),
@@ -29,6 +39,8 @@ const deliveryProfileSchema = z.object({
   insuranceDetails: z.string().min(1, 'Insurance details are required'),
   yearsOfDrivingExperience: z.number().min(0, 'Years of driving experience is required'),
   emergencyContact: z.string().min(1, 'Emergency contact is required'),
+  deliveryZones: z.array(z.string()).optional(),
+  preferredWorkingHours: z.string().optional(),
   bankAccount: bankAccountSchema
 });
 
@@ -39,4 +51,16 @@ const deleteDocumentSchema = z.object({
   documentUrl: z.string().min(1, 'documentUrl is required')
 }).strict();
 
-module.exports = { farmerProfileSchema, deliveryProfileSchema, deleteDocumentSchema };
+// Delivery Portal Batch 3. PATCH /api/delivery/me/availability — deliberately
+// only ever accepts 'Available'/'Offline'. 'On_Delivery' is never a valid
+// input here: it's system-set by acceptAssignment/confirmDelivery, and a
+// partner manually claiming it would let them sit "busy" (invisible to
+// getAvailablePool's Available-only browse check) without actually holding
+// a delivery — same reasoning the plan calls out for this endpoint.
+const availabilityUpdateSchema = z.object({
+  availabilityStatus: z.enum(['Available', 'Offline'], {
+    message: "availabilityStatus must be 'Available' or 'Offline'"
+  })
+}).strict();
+
+module.exports = { farmerProfileSchema, deliveryProfileSchema, deleteDocumentSchema, availabilityUpdateSchema };

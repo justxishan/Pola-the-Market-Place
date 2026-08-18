@@ -1,3 +1,4 @@
+
 const mongoose = require('mongoose');
 const bankAccountSchema = require('./schemas/bankAccountSchema');
 
@@ -24,6 +25,11 @@ const farmerSchema = new mongoose.Schema({
     default: 'Pending',
     index: true
   },
+  // Admin Portal Batch 5 — set by adminService.rejectFarmer alongside
+  // verificationStatus -> 'Rejected'. Cleared back to null on a subsequent
+  // approval so a farmer's profile never shows a stale reason next to an
+  // 'Approved' status.
+  verificationRejectionReason: { type: String, default: null },
   // Whether the farmer has filled in farm/banking details past the light
   // registration step. Defaults to true so already-seeded/demo farmers with
   // full data aren't retroactively blocked — registerUser() explicitly sets

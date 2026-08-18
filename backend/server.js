@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -14,6 +15,7 @@ const farmerRoutes = require('./routes/farmerRoutes');
 const deliveryRoutes = require('./routes/deliveryRoutes');
 const customerRoutes = require('./routes/customerRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
@@ -63,6 +65,10 @@ app.use('/api/farmers', farmerRoutes);
 app.use('/api/delivery', deliveryRoutes);
 app.use('/api/customer', customerRoutes);
 app.use('/api/notifications', notificationRoutes);
+// Admin Portal Batch 5 — first Admin route mount. AdminLogin.jsx needs no
+// entry here of its own: it already calls the existing role-agnostic
+// POST /api/auth/login under authRoutes above.
+app.use('/api/admin', adminRoutes);
 
 app.get('/', (req, res) => {
   res.send('Pola Secure API is running...');
