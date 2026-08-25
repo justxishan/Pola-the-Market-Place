@@ -13,4 +13,4 @@ Imgs/
 
 .dist/
 frontend/dist/
-backend/uploads/
+backend/uploads/"backend/.env" 
