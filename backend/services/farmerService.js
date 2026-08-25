@@ -20,6 +20,60 @@ exports.completeProfile = async (userId, data) => {
 };
 
 // ---------------------------------------------------------------------------
+// Auth Redesign Batch B4 — Section-based profile completion
+// ---------------------------------------------------------------------------
+// Replaces the one atomic PUT /me (still kept, unchanged, above) with three
+// independently-saveable/skippable sections. profileComplete stays a
+// derived convenience flag: it flips true once all three sections are done,
+// but is never reset back to false by these functions (`||`, not `=`) so an
+// already-complete legacy farmer (profileComplete: true from the old PUT,
+// with the three new flags left at their false default) can't be
+// accidentally un-completed just by touching one section later.
+const recomputeProfileComplete = (farmer) => {
+  const allSectionsDone = farmer.farmDetailsComplete && farmer.verificationSubmitted && farmer.bankAccountComplete;
+  if (!farmer.profileComplete && allSectionsDone) {
+    farmer.profileComplete = true;
+    return farmer.save();
+  }
+  return farmer;
+};
+
+// @route PATCH /api/farmers/me/farm-details (Farmer)
+exports.updateFarmDetails = async (userId, data) => {
+  const farmer = await Farmer.findOneAndUpdate(
+    { userId },
+    { ...data, farmDetailsComplete: true },
+    { new: true, runValidators: true }
+  );
+  if (!farmer) throw notFound('Farmer profile not found');
+  return recomputeProfileComplete(farmer);
+};
+
+// @route PATCH /api/farmers/me/verification (Farmer)
+// Only the two plain-text fields — document upload is its own existing
+// route (POST /api/farmers/me/documents) and stays independent of this flag.
+exports.updateVerification = async (userId, data) => {
+  const farmer = await Farmer.findOneAndUpdate(
+    { userId },
+    { ...data, verificationSubmitted: true },
+    { new: true, runValidators: true }
+  );
+  if (!farmer) throw notFound('Farmer profile not found');
+  return recomputeProfileComplete(farmer);
+};
+
+// @route PATCH /api/farmers/me/bank-account (Farmer)
+exports.updateBankAccount = async (userId, bankAccount) => {
+  const farmer = await Farmer.findOneAndUpdate(
+    { userId },
+    { bankAccount, bankAccountComplete: true },
+    { new: true, runValidators: true }
+  );
+  if (!farmer) throw notFound('Farmer profile not found');
+  return recomputeProfileComplete(farmer);
+};
+
+// ---------------------------------------------------------------------------
 // Batch 4 — Verification document uploads
 // ---------------------------------------------------------------------------
 

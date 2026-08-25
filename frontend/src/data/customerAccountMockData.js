@@ -1,30 +1,13 @@
 // Mirrors backend/models/User.js core identity fields, plus a new Address sub-entity
 // (addressId, customerId, receiverName, phoneNumber, street, city, district, province, postalCode, isDefault)
 // so swapping this for real `/customer/profile` and `/customer/addresses` API responses later is a drop-in change.
-
-export const provinces = [
-  'Western Province',
-  'Central Province',
-  'Southern Province',
-  'Northern Province',
-  'Eastern Province',
-  'North Western Province',
-  'North Central Province',
-  'Uva Province',
-  'Sabaragamuwa Province',
-];
-
-export const districts = [
-  'Colombo', 'Gampaha', 'Kalutara',
-  'Kandy', 'Matale', 'Nuwara Eliya',
-  'Galle', 'Matara', 'Hambantota',
-  'Jaffna', 'Kilinochchi', 'Mannar', 'Vavuniya', 'Mullaitivu',
-  'Batticaloa', 'Ampara', 'Trincomalee',
-  'Kurunegala', 'Puttalam',
-  'Anuradhapura', 'Polonnaruwa',
-  'Badulla', 'Monaragala',
-  'Ratnapura', 'Kegalle',
-];
+//
+// `provinces`/`districts` used to live here as two independent flat arrays
+// with no relationship between them (see git history) — moved to
+// utils/locations.js in the F1 batch as the single canonical, cross-checked
+// source (districtsByProvince, with provinces/districts/districtsForProvince
+// derived from it). This file now only holds the mock profile/address demo
+// data; import province/district data from utils/locations.js instead.
 
 export const customerProfile = {
   customerId: 'c-1002',

@@ -1,8 +1,6 @@
-
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
 const path = require('path');
 require('dotenv').config();
 
@@ -25,7 +23,7 @@ app.use(helmet());
 // 2. Strict CORS Configuration
 app.use(cors({
   origin: 'http://localhost:5173', // Vite default port
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   credentials: true
 }));
 
@@ -42,22 +40,10 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // Connect Database
 connectDB();
 
-// 4. Rate Limiting Configurations
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per windowMs
-  message: { message: 'Too many requests from this IP, please try again after 15 minutes.' }
-});
-
-const authLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 15, // 15 attempts per hour per IP
-  message: { message: 'Too many authentication attempts from this IP. Account locked for 1 hour.' }
-});
-
-// API Routes with injected limiters (globalLimiter must be defined before this point)
-app.use('/api', globalLimiter);
-app.use('/api/auth', authLimiter, authRoutes);
+// No IP-based rate limiting: globalLimiter and authLimiter (express-rate-limit)
+// have been removed entirely, per project decision. No requests are blocked
+// by IP anymore, on /api/auth or anywhere else.
+app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/categories', categoryRoutes);

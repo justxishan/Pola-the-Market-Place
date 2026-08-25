@@ -1,22 +1,41 @@
 import React, { useState } from 'react';
 import { X, MapPin } from 'lucide-react';
-import { provinces, districts } from '../../../../data/customerAccountMockData';
+import { provinces, districtsForProvince } from '../../../../utils/locations';
 
+// Bug-fix pass (see NOTES.md) — this used to import a flat, unrelated
+// `districts` list from customerAccountMockData.js and let District be
+// picked totally independently of Province (and rendered in that order —
+// District before Province — which never made sense for a field that's
+// supposed to depend on it). Now uses the same canonical province/district
+// data as the onboarding flow (CUS-05/06), with District cascading off
+// whichever Province is currently selected.
 export default function AddressFormModal({ address, onClose, onSave }) {
+  const initialProvince = address?.province || provinces[0];
   const [form, setForm] = useState({
     receiverName: address?.receiverName || '',
     phoneNumber: address?.phoneNumber || '',
     street: address?.street || '',
     city: address?.city || '',
-    district: address?.district || districts[0],
-    province: address?.province || provinces[0],
+    province: initialProvince,
+    district: address?.district || districtsForProvince(initialProvince)[0],
     postalCode: address?.postalCode || '',
     isDefault: address?.isDefault || false,
   });
 
+  const districtOptions = districtsForProvince(form.province);
+
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+    setForm((prev) => {
+      const next = { ...prev, [name]: type === 'checkbox' ? checked : value };
+      // A new province invalidates whatever district was picked before —
+      // fall back to that province's first district rather than silently
+      // keeping a district that belongs to the old one.
+      if (name === 'province' && !districtsForProvince(value).includes(prev.district)) {
+        next.district = districtsForProvince(value)[0];
+      }
+      return next;
+    });
   };
 
   const isValid =
@@ -77,15 +96,15 @@ export default function AddressFormModal({ address, onClose, onSave }) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">District</label>
-              <select name="district" value={form.district} onChange={handleChange} className="w-full p-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200">
-                {districts.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-            <div>
               <label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Province</label>
               <select name="province" value={form.province} onChange={handleChange} className="w-full p-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200">
                 {provinces.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">District</label>
+              <select name="district" value={form.district} onChange={handleChange} className="w-full p-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-200">
+                {districtOptions.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
           </div>

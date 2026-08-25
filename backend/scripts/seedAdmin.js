@@ -1,12 +1,13 @@
-
 // One-off script to create the first Admin account.
 //
-// Needed because authValidator.registerSchema no longer allows
-// roleName: 'Admin' on the public POST /api/auth/register endpoint (see
-// pola-backend-roadmap.md §2.1 — that hole let anyone self-register as an
-// Admin). Run this once per environment to bootstrap the first admin user;
-// a protected POST /api/admin/users (Admin-only) for creating additional
-// admins afterward is a Phase 4 task.
+// Needed because there's no public self-service way to create an Admin
+// account: the old POST /api/auth/register endpoint never allowed
+// roleName: 'Admin' (see pola-backend-roadmap.md §2.1 — that hole let
+// anyone self-register as an Admin), and Auth Redesign Batch F9 retired
+// that endpoint entirely. Run this once per environment to bootstrap the
+// first admin user; the protected POST /api/admin/users (Admin-only)
+// endpoint for creating additional admins afterward now exists —
+// adminService.createAdmin — see that file's own comment.
 //
 // Usage (run from backend/):
 //   ADMIN_EMAIL=admin@pola.lk ADMIN_PASSWORD='Str0ng!Pass' \

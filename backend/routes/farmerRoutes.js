@@ -9,7 +9,13 @@ const analyticsCtrl = require('../controllers/analyticsController');
 const { protect, authorize } = require('../middlewares/authMiddleware');
 const validateRequest = require('../middlewares/validateRequest');
 const { uploadVerificationDocument } = require('../middlewares/upload');
-const { farmerProfileSchema, deleteDocumentSchema } = require('../validators/profileValidator');
+const {
+  farmerProfileSchema,
+  deleteDocumentSchema,
+  farmDetailsSchema,
+  farmVerificationSchema,
+  bankAccountSchema
+} = require('../validators/profileValidator');
 const { rejectOrderSchema } = require('../validators/orderValidator');
 const { adjustStockSchema } = require('../validators/productValidator');
 const { sendMessageSchema } = require('../validators/messageValidator');
@@ -21,6 +27,13 @@ router.put('/me', protect, authorize('Farmer'), validateRequest(farmerProfileSch
 // "about my own farmer profile" family of reads; no :id segment involved
 // so ordering relative to the other routes below doesn't matter.
 router.get('/verification-status', protect, authorize('Farmer'), ctrl.getVerificationStatus);
+
+// Auth Redesign Batch B4 — section-based profile completion. Replaces the
+// single atomic PUT '/me' above with independently-saveable/skippable
+// sections; PUT '/me' stays registered, unchanged, until F9's cutover.
+router.patch('/me/farm-details', protect, authorize('Farmer'), validateRequest(farmDetailsSchema), ctrl.updateFarmDetails);
+router.patch('/me/verification', protect, authorize('Farmer'), validateRequest(farmVerificationSchema), ctrl.updateVerification);
+router.patch('/me/bank-account', protect, authorize('Farmer'), validateRequest(bankAccountSchema), ctrl.updateBankAccount);
 
 // Batch 2 — Farmer-facing order lifecycle.
 // NOTE: '/orders' must be registered before '/orders/:id' or Express will

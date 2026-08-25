@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 import { AuthContext } from '../../../context/AuthContext';
-import CompleteFarmerProfile from './CompleteFarmerProfile';
+import { useThemeAttribute } from '../../../hooks/useThemeAttribute';
 
 // Sub-pages
 import DashboardHome from './pages/DashboardHome';
@@ -41,16 +41,25 @@ export default function FarmerLayout({ onLogout }) {
   const { user } = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useThemeAttribute('farmer'); // was never set anywhere — see hooks/useThemeAttribute.js
 
-  // profileComplete is only ever explicitly false for farmers who just went
-  // through the light registration flow. Accounts predating this change (or
-  // any user object missing the field) are treated as complete, so nobody
-  // already using the app gets unexpectedly locked out.
-  const [profileComplete, setProfileComplete] = useState(user?.profileComplete !== false);
-
-  if (!profileComplete) {
-    return <CompleteFarmerProfile onComplete={() => setProfileComplete(true)} />;
-  }
+  // Bug-fix pass (see NOTES.md): this used to gate the entire dashboard
+  // behind <CompleteFarmerProfile /> — the old, pre-B4 single-page "fill
+  // in everything at once" form — whenever `user.profileComplete` was
+  // false. Two problems: (1) it duplicated, at this layer, the exact same
+  // permanent-lockout bug already fixed in App.jsx's route guard (Skip any
+  // section in the new onboarding stack and `profileComplete` never
+  // becomes true, so this would keep swapping the dashboard out forever);
+  // and (2) `user.profileComplete` is a snapshot from whenever
+  // `loginState()` last ran — it's never refreshed after onboarding saves
+  // a section, so even a farmer who legitimately finished every section
+  // could still see the old form here instead of their dashboard.
+  // `CompleteFarmerProfile`/`PUT /api/farmers/me` were explicitly kept
+  // around unchanged "until F9's cutover" (NOTES.md, B4) — this is that
+  // cutover for this one call site. The new stack (FarmerOnboarding.jsx)
+  // already covers everything this form did, non-blockingly, and
+  // DashboardHome's own completion banner (below) covers the "finish what
+  // you skipped" nudge without ever hiding the dashboard.
 
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Farmer';
   const initials = displayName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() || 'F';

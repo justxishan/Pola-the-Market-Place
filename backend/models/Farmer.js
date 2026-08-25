@@ -34,7 +34,21 @@ const farmerSchema = new mongoose.Schema({
   // registration step. Defaults to true so already-seeded/demo farmers with
   // full data aren't retroactively blocked — registerUser() explicitly sets
   // this to false for new light registrations.
+  //
+  // Auth Redesign Batch B4: now a *derived* convenience flag rather than one
+  // a route sets directly — farmerService's per-section update functions
+  // recompute it from the three flags below every time one of them changes,
+  // so requireCompleteProfile's own logic (which only ever reads this field)
+  // didn't need to change at all.
   profileComplete: { type: Boolean, default: true },
+  // Auth Redesign Batch B4 — per-section completion, one flag per
+  // independently-saveable/skippable onboarding section (F7). A farmer can
+  // finish farm details and bank while leaving verification for later; the
+  // dashboard resume banner reads these three directly rather than trying
+  // to infer per-section state from profileComplete alone.
+  farmDetailsComplete: { type: Boolean, default: false },
+  verificationSubmitted: { type: Boolean, default: false },
+  bankAccountComplete: { type: Boolean, default: false },
   totalSales: { type: Number, default: 0 },
   averageRating: { type: Number, default: 0 }
 }, { timestamps: true });

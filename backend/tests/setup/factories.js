@@ -19,6 +19,7 @@ const User = require('../../models/User');
 const Role = require('../../models/Role');
 const Customer = require('../../models/Customer');
 const Farmer = require('../../models/Farmer');
+const DeliveryPartner = require('../../models/DeliveryPartner');
 const Category = require('../../models/Category');
 const Product = require('../../models/Product');
 
@@ -44,9 +45,26 @@ async function makeUser(label, roleName) {
   });
 }
 
-async function makeFarmer(label = 'farmer') {
+// BUG FIX (Auth Redesign Batch B4 test suite): Farmer.profileComplete
+// defaults to `true` on the model itself — deliberately, so already-
+// seeded/demo farmers with full data aren't retroactively locked out (see
+// that field's own comment in models/Farmer.js). Every real farmer-creation
+// path (authService.registerUser, authService.selectRole) already overrides
+// that default to `false` for a genuinely new registration — this factory
+// needs to do the same, or a "fresh" test farmer starts out looking like an
+// already-complete legacy one. `overrides` (spread last) lets
+// profileSections.B4.test.js's 'legacy' case explicitly opt back into
+// `profileComplete: true` — previously that override was silently dropped
+// since this function didn't accept a second argument at all, so that test
+// was only ever passing by coincidence of the same buggy default.
+async function makeFarmer(label = 'farmer', overrides = {}) {
   const farmerUser = await makeUser(label, 'Farmer');
-  const farmer = await Farmer.create({ userId: farmerUser._id, farmName: `Test Farm ${userCounter}` });
+  const farmer = await Farmer.create({
+    userId: farmerUser._id,
+    farmName: `Test Farm ${userCounter}`,
+    profileComplete: false,
+    ...overrides
+  });
   return { farmerUser, farmer };
 }
 
@@ -54,6 +72,14 @@ async function makeCustomer(label = 'customer') {
   const customerUser = await makeUser(label, 'Customer');
   const customer = await Customer.create({ userId: customerUser._id });
   return { customerUser, customer };
+}
+
+// Auth Redesign Batch B4. Added alongside makeFarmer/makeCustomer above for
+// the new section-profile test suite — same shape convention ({ xUser, x }).
+async function makeDeliveryPartner(label = 'delivery') {
+  const deliveryUser = await makeUser(label, 'DeliveryPartner');
+  const deliveryPartner = await DeliveryPartner.create({ userId: deliveryUser._id });
+  return { deliveryUser, deliveryPartner };
 }
 
 // productOverrides is spread onto the Product (the common case — most
@@ -83,4 +109,4 @@ async function makeFarmerWithProduct(label = 'farmer', productOverrides = {}, fa
   return { farmerUser, farmer, product };
 }
 
-module.exports = { uniqueEmail, makeUser, makeFarmer, makeCustomer, makeFarmerWithProduct };
+module.exports = { uniqueEmail, makeUser, makeFarmer, makeCustomer, makeDeliveryPartner, makeFarmerWithProduct };

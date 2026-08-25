@@ -28,13 +28,19 @@ exports.generateAndSendOTP = async (user, type = 'EMAIL_VERIFICATION') => {
   });
 
   // 6. Send via Email Gateway (Currently mocked by default)
+  // Auth Redesign Batch B2. 'LOGIN' (added to the type enum in B1) is the
+  // passwordless sign-in code (AUTH-02/AUTH-03) — same generic send/verify
+  // machinery as PASSWORD_RESET below, just with copy that doesn't assume
+  // the recipient already has a name on file (a brand-new OTP account
+  // doesn't yet — see authService.findOrCreateBareUser).
+  const isLogin = type === 'LOGIN';
   await emailService.sendEmail({
     to: user.email,
-    subject: 'Your Pola Security Code',
+    subject: isLogin ? 'Your Pola Sign-in Code' : 'Your Pola Security Code',
     html: `
       <div style="font-family: Arial, sans-serif; padding: 20px;">
-        <h2>Pola Security Verification</h2>
-        <p>Hello ${user.firstName},</p>
+        <h2>${isLogin ? 'Sign in to Pola' : 'Pola Security Verification'}</h2>
+        <p>Hello${isLogin ? '' : ` ${user.firstName}`},</p>
         <p>Your one-time password (OTP) is: <strong style="font-size: 24px;">${plainOtp}</strong></p>
         <p>This code will expire in ${OTP_EXPIRATION_MINUTES} minutes.</p>
         <p>If you did not request this, please ignore this email.</p>

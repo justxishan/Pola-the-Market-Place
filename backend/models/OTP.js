@@ -13,7 +13,11 @@ const otpSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['EMAIL_VERIFICATION', 'PASSWORD_RESET', '2FA'],
+    // Auth Redesign Batch B1. 'LOGIN' added for the passwordless sign-in
+    // flow (01-authentication-flow.md AUTH-02/AUTH-03). B2 wires the actual
+    // request/verify endpoints against this type; this batch only makes the
+    // schema able to hold it.
+    enum: ['EMAIL_VERIFICATION', 'PASSWORD_RESET', '2FA', 'LOGIN'],
     required: true
   },
   retryCount: {

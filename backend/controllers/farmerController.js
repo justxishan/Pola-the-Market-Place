@@ -20,6 +20,34 @@ exports.completeProfile = async (req, res) => {
 };
 
 // ---------------------------------------------------------------------------
+// Auth Redesign Batch B4 — Section-based profile completion
+// ---------------------------------------------------------------------------
+
+// @route PATCH /api/farmers/me/farm-details (Farmer)
+exports.updateFarmDetails = async (req, res) => {
+  try {
+    const farmer = await farmerService.updateFarmDetails(req.user._id, req.body);
+    res.json({ message: 'Farm details saved', farmer });
+  } catch (error) { handleError(res, error); }
+};
+
+// @route PATCH /api/farmers/me/verification (Farmer)
+exports.updateVerification = async (req, res) => {
+  try {
+    const farmer = await farmerService.updateVerification(req.user._id, req.body);
+    res.json({ message: 'Verification details saved', farmer });
+  } catch (error) { handleError(res, error); }
+};
+
+// @route PATCH /api/farmers/me/bank-account (Farmer)
+exports.updateBankAccount = async (req, res) => {
+  try {
+    const farmer = await farmerService.updateBankAccount(req.user._id, req.body);
+    res.json({ message: 'Bank account saved', farmer });
+  } catch (error) { handleError(res, error); }
+};
+
+// ---------------------------------------------------------------------------
 // Batch 4 — Verification document uploads
 // ---------------------------------------------------------------------------
 

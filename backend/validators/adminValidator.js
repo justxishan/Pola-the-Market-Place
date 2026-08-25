@@ -16,12 +16,13 @@ const setUserStatusSchema = z.object({
   status: z.enum(['Active', 'Suspended'], { errorMap: () => ({ message: "Status must be 'Active' or 'Suspended'" }) })
 });
 
-// POST /api/admin/users — same password policy as authValidator.js's
-// registerSchema (not imported from there since that file's passwordRegex
-// isn't exported, and this schema is otherwise a different, smaller shape:
-// no confirmPassword/termsAccepted/role-specific data, since createAdmin
-// always creates an Admin and always accepts the terms on the caller's
-// behalf the same way seedAdmin.js's CLI bootstrap does).
+// POST /api/admin/users — same password policy the old public registration
+// endpoint used to enforce (that schema, and its passwordRegex, were
+// retired from authValidator.js in Auth Redesign Batch F9 — duplicated
+// here rather than imported since this schema is otherwise a different,
+// smaller shape: no confirmPassword/termsAccepted/role-specific data,
+// since createAdmin always creates an Admin and always accepts the terms
+// on the caller's behalf the same way seedAdmin.js's CLI bootstrap does).
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{8,}$/;
 const createAdminSchema = z.object({
   firstName: z.string().min(2, 'First name is required').trim(),

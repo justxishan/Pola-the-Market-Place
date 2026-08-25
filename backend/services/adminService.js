@@ -242,9 +242,11 @@ exports.setUserStatus = async (userId, targetUserId, status) => {
 // generation, password hashing, User + Admin sub-profile creation) instead
 // of duplicating them — roleName is hardcoded to 'Admin' here regardless of
 // what's passed in, since this whole endpoint only exists to create admins
-// and is itself gated behind authorize('Admin') in the route layer (unlike
-// the public POST /api/auth/register, whose registerSchema no longer even
-// accepts 'Admin' as a roleName — see authValidator.js's comment).
+// and is itself gated behind authorize('Admin') in the route layer.
+// Auth Redesign Batch F9 callout: the public POST /api/auth/register route
+// (which never allowed 'Admin' as a roleName) was retired entirely in this
+// batch — this endpoint now calls authService.registerUser directly as the
+// only remaining path into it, admin-gated rather than route-schema-gated.
 // registerUser always creates the Admin sub-profile with a fixed
 // department/no permissions; patch in whatever this caller actually
 // supplied, and stamp createdBy with the calling admin's own userId.

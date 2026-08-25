@@ -1,14 +1,25 @@
+
 const express = require('express');
 const router = express.Router();
 const ctrl = require('../controllers/deliveryController');
 const { protect, authorize } = require('../middlewares/authMiddleware');
 const validateRequest = require('../middlewares/validateRequest');
-const { deliveryProfileSchema, availabilityUpdateSchema } = require('../validators/profileValidator');
+const {
+  deliveryProfileSchema,
+  availabilityUpdateSchema,
+  vehicleDetailsSchema,
+  bankAccountSchema
+} = require('../validators/profileValidator');
 const requireCompleteProfile = require('../middlewares/requireCompleteProfile');
 const { uploadVerificationDocument } = require('../middlewares/upload');
 
 router.get('/me', protect, authorize('DeliveryPartner'), ctrl.getMyProfile);
 router.put('/me', protect, authorize('DeliveryPartner'), validateRequest(deliveryProfileSchema), ctrl.completeProfile);
+
+// Auth Redesign Batch B4 — section-based profile completion, same relationship
+// to the PUT above as farmerRoutes.js's own B4 additions.
+router.patch('/me/vehicle-details', protect, authorize('DeliveryPartner'), validateRequest(vehicleDetailsSchema), ctrl.updateVehicleDetails);
+router.patch('/me/bank-account', protect, authorize('DeliveryPartner'), validateRequest(bankAccountSchema), ctrl.updateBankAccount);
 
 // Delivery Portal Batch 1 — Assignment Foundation + Pool/Queue.
 // requireCompleteProfile only gates the mutating accept action, matching

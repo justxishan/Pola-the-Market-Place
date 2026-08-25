@@ -1,7 +1,8 @@
 import React, { useState, useContext, useMemo, useEffect, useCallback } from 'react';
-import { ShoppingCart, PackageSearch, LogOut, Sprout, Heart, MessageCircle, Tag } from 'lucide-react';
+import { ShoppingCart, PackageSearch, LogOut, Sprout, Heart, MessageCircle, Tag, MapPin, ArrowRight } from 'lucide-react';
 import { CartProvider, CartContext } from '../../context/CartContext';
 import { customerProfile } from '../../data/customerAccountMockData';
+import { useThemeAttribute } from '../../hooks/useThemeAttribute';
 import {
   fetchAddresses,
   createAddress as createAddressAPI,
@@ -45,6 +46,7 @@ const normalizeAddress = (a) => ({ ...a, addressId: a._id });
 function BuyerShell({ onLogout }) {
   const { addItem, itemCount, orders } = useContext(CartContext);
   const chat = useChatLogic();
+  useThemeAttribute('customer'); // was never set anywhere — see hooks/useThemeAttribute.js
 
   // view: 'shop' | 'product' | 'checkout' | 'orders' | 'tracking' | 'account' | 'wishlist' | 'messages' | 'notifications' | 'farmer-profile' | 'deals'
   const [view, setView] = useState('shop');
@@ -529,7 +531,20 @@ function BuyerShell({ onLogout }) {
         </div>
       </header>
 
-      <main className="p-4 md:p-8 max-w-7xl mx-auto">{renderView()}</main>
+      <main className="p-4 md:p-8 max-w-7xl mx-auto">
+        {/* Bug-fix pass (see NOTES.md) — the roadmap called for a resume
+            banner here ("reappears until the address is added") that never
+            got built; Customer's onboarding gate card is explicitly
+            skippable, so reaching the marketplace with zero saved addresses
+            is an expected, common path, not an edge case. Shown only on the
+            shop view so it doesn't compete with Checkout's own address step
+            or AccountHub's address manager, both of which already handle
+            this directly. */}
+        {view === 'shop' && !addressesLoading && addresses.length === 0 && (
+          <AddressReminderBanner onAddAddress={() => setView('account')} />
+        )}
+        {renderView()}
+      </main>
 
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={openCheckout} />
     </div>
@@ -541,5 +556,27 @@ export default function BuyerLayout({ onLogout }) {
     <CartProvider>
       <BuyerShell onLogout={onLogout} />
     </CartProvider>
+  );
+}
+
+function AddressReminderBanner({ onAddAddress }) {
+  return (
+    <div className="mb-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center">
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+          <MapPin size={18} />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-slate-800">Add a delivery address</p>
+          <p className="text-xs text-slate-500">Save one now so checkout only takes a tap.</p>
+        </div>
+      </div>
+      <button
+        onClick={onAddAddress}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500"
+      >
+        Add address <ArrowRight size={14} />
+      </button>
+    </div>
   );
 }

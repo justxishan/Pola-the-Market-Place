@@ -1,3 +1,4 @@
+
 const Order = require('../models/Order');
 const OrderItem = require('../models/OrderItem');
 const Customer = require('../models/Customer');
@@ -42,6 +43,43 @@ exports.completeProfile = async (userId, data) => {
   );
   if (!partner) throw notFound('Delivery partner profile not found');
   return partner;
+};
+
+// ---------------------------------------------------------------------------
+// Auth Redesign Batch B4 — Section-based profile completion
+// ---------------------------------------------------------------------------
+// Same pattern as farmerService's B4 additions: two independently-saveable/
+// skippable sections (vehicle/license, bank), profileComplete derived and
+// never reset back to false once already true.
+const recomputeProfileComplete = (partner) => {
+  const allSectionsDone = partner.vehicleDetailsComplete && partner.bankAccountComplete;
+  if (!partner.profileComplete && allSectionsDone) {
+    partner.profileComplete = true;
+    return partner.save();
+  }
+  return partner;
+};
+
+// @route PATCH /api/delivery/me/vehicle-details (DeliveryPartner)
+exports.updateVehicleDetails = async (userId, data) => {
+  const partner = await DeliveryPartner.findOneAndUpdate(
+    { userId },
+    { ...data, vehicleDetailsComplete: true },
+    { new: true, runValidators: true }
+  );
+  if (!partner) throw notFound('Delivery partner profile not found');
+  return recomputeProfileComplete(partner);
+};
+
+// @route PATCH /api/delivery/me/bank-account (DeliveryPartner)
+exports.updateBankAccount = async (userId, bankAccount) => {
+  const partner = await DeliveryPartner.findOneAndUpdate(
+    { userId },
+    { bankAccount, bankAccountComplete: true },
+    { new: true, runValidators: true }
+  );
+  if (!partner) throw notFound('Delivery partner profile not found');
+  return recomputeProfileComplete(partner);
 };
 
 // ---------------------------------------------------------------------------

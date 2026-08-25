@@ -1,5 +1,7 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../../../../context/AuthContext';
+import { fetchMyProfile } from '../../../../api/farmer';
+import ProfileCompletionBanner from '../../../../components/ProfileCompletionBanner';
 import WelcomeHero from '../components/WelcomeHero';
 import KpiOverview from '../components/KpiOverview';
 import SalesAnalyticsChart from '../components/SalesAnalyticsChart';
@@ -30,8 +32,29 @@ import FloatingAiAssistant from '../components/FloatingAiAssistant';
 export default function DashboardHome({ onNavigate }) {
   const { user } = useContext(AuthContext);
 
+  // Bug-fix pass (see NOTES.md) — powers the "finish your profile" banner
+  // below. Best-effort: if the fetch fails, the banner just doesn't render
+  // rather than breaking the rest of the dashboard.
+  const [profile, setProfile] = useState(null);
+  useEffect(() => {
+    fetchMyProfile().then(setProfile).catch(() => {});
+  }, []);
+
   return (
     <div className="space-y-6">
+      {profile && (
+        <ProfileCompletionBanner
+          accent="emerald"
+          title="Finish setting up your farm profile"
+          onboardingPath="/onboarding/farmer"
+          sections={[
+            { label: 'Farm details', complete: !!profile.farmDetailsComplete },
+            { label: 'Verification', complete: !!profile.verificationSubmitted },
+            { label: 'Bank account', complete: !!profile.bankAccountComplete },
+          ]}
+        />
+      )}
+
       {/* Hero Welcome Banner */}
       <WelcomeHero
         farmerName={user?.firstName || 'Farmer'}

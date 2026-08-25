@@ -1,9 +1,8 @@
-
-*.env
 *.xml
 .repomixignore
 *.md
 !NOTES.md
+!NOTES.md.append
 
 node_modules/
 backend/node_modules/

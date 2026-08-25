@@ -1,3 +1,4 @@
+
 const deliveryService = require('../services/deliveryService');
 const handleError = require('../utils/handleError');
 const { DOCUMENT_URL_PREFIX, deleteUploadedFile } = require('../middlewares/upload');
@@ -15,6 +16,26 @@ exports.completeProfile = async (req, res) => {
   try {
     const partner = await deliveryService.completeProfile(req.user._id, req.body);
     res.json({ message: 'Profile completed', partner });
+  } catch (error) { handleError(res, error); }
+};
+
+// ---------------------------------------------------------------------------
+// Auth Redesign Batch B4 — Section-based profile completion
+// ---------------------------------------------------------------------------
+
+// @route PATCH /api/delivery/me/vehicle-details (DeliveryPartner)
+exports.updateVehicleDetails = async (req, res) => {
+  try {
+    const partner = await deliveryService.updateVehicleDetails(req.user._id, req.body);
+    res.json({ message: 'Vehicle details saved', partner });
+  } catch (error) { handleError(res, error); }
+};
+
+// @route PATCH /api/delivery/me/bank-account (DeliveryPartner)
+exports.updateBankAccount = async (req, res) => {
+  try {
+    const partner = await deliveryService.updateBankAccount(req.user._id, req.body);
+    res.json({ message: 'Bank account saved', partner });
   } catch (error) { handleError(res, error); }
 };
 

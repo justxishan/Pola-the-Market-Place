@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
+import { Banner, Button } from '../../../components/ui';
 import AccountNavTabs from '../components/account/AccountNavTabs';
 import ProfileSection from '../components/account/ProfileSection';
 import AddressList from '../components/account/AddressList';
@@ -16,11 +18,13 @@ export default function AccountHub({
   onDeleteAddress,
   onSetDefaultAddress,
 }) {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('profile');
   const [profileDraft, setProfileDraft] = useState(profile);
   const [toast, setToast] = useState(null);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
 
   useEffect(() => {
     setProfileDraft(profile);
@@ -50,9 +54,6 @@ export default function AccountHub({
     setAddressModalOpen(true);
   };
 
-  // Phase 1 / Step 4: address CRUD now hits the real API via BuyerLayout's
-  // handlers, which throw on failure — only close the modal / show the
-  // success toast once the request actually succeeds.
   const handleAddressSave = async (addr) => {
     try {
       if (editingAddress) {
@@ -87,8 +88,29 @@ export default function AccountHub({
     }
   };
 
+  // CUS-DASH: dismissible banner only when address was skipped — payment
+  // doesn't get one, since Cash on Delivery already works with zero setup.
+  // "Dismissible" here means this-visit only (bannerDismissed is local
+  // state, not persisted) so it reliably reappears next session until an
+  // address actually exists, matching F6's "Done when."
+  const showResumeBanner = !addressesLoading && addresses.length === 0 && !bannerDismissed;
+
   return (
     <div className="space-y-6 max-w-4xl">
+      {showResumeBanner && (
+        <Banner
+          tone="neutral"
+          onDismiss={() => setBannerDismissed(true)}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => navigate('/onboarding/customer')}>
+              Add address
+            </Button>
+          }
+        >
+          Add a delivery address to start shopping.
+        </Banner>
+      )}
+
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#002E23] text-white px-5 py-3 rounded-2xl shadow-2xl border border-emerald-500/40 flex items-center gap-2.5 text-xs font-bold">
           <CheckCircle2 size={16} className="text-emerald-400" />

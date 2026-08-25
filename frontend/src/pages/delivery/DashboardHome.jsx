@@ -1,5 +1,7 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../../context/AuthContext';
+import { getMyProfile } from '../../api/delivery';
+import ProfileCompletionBanner from '../../components/ProfileCompletionBanner';
 import DeliveryWelcomeHero from './components/DeliveryWelcomeHero';
 import DeliveryKpiOverview from './components/DeliveryKpiOverview';
 import PerformanceRatingWidget from './components/PerformanceRatingWidget';
@@ -15,8 +17,27 @@ import RecentDeliveryActivityFeed from './components/RecentDeliveryActivityFeed'
 export default function DashboardHome({ onNavigate }) {
   const { user } = useContext(AuthContext);
 
+  // Bug-fix pass (see NOTES.md) — powers the "finish your profile" banner
+  // below, same pattern as Farmer's DashboardHome.
+  const [profile, setProfile] = useState(null);
+  useEffect(() => {
+    getMyProfile().then(setProfile).catch(() => {});
+  }, []);
+
   return (
     <div className="space-y-6">
+      {profile && (
+        <ProfileCompletionBanner
+          accent="blue"
+          title="Finish setting up your delivery profile"
+          onboardingPath="/onboarding/delivery"
+          sections={[
+            { label: 'Vehicle & license', complete: !!profile.vehicleDetailsComplete },
+            { label: 'Bank account', complete: !!profile.bankAccountComplete },
+          ]}
+        />
+      )}
+
       <DeliveryWelcomeHero partnerName={user?.firstName || 'Partner'} onNavigate={onNavigate} />
 
       <DeliveryKpiOverview onCardClick={(id) => onNavigate && onNavigate('deliveries')} />

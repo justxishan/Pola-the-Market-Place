@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { AuthContext } from '../../context/AuthContext';
+import { useThemeAttribute } from '../../hooks/useThemeAttribute';
 import DashboardHome from './DashboardHome';
 import AssignedDeliveries from './pages/AssignedDeliveries';
 import DeliveryRoute from './pages/DeliveryRoute';
@@ -37,6 +38,7 @@ export default function DeliveryLayout({ onLogout }) {
   const { user } = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useThemeAttribute('delivery'); // was never set anywhere — see hooks/useThemeAttribute.js
 
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Delivery Partner';
   const initials = displayName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() || 'D';

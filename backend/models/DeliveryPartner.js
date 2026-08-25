@@ -1,3 +1,4 @@
+
 const mongoose = require('mongoose');
 const bankAccountSchema = require('./schemas/bankAccountSchema');
 
@@ -22,8 +23,27 @@ const deliveryPartnerSchema = new mongoose.Schema({
     default: 'Offline',
     index: true
   },
-  // See Farmer.profileComplete for the reasoning behind defaulting to true.
-  profileComplete: { type: Boolean, default: true },
+  // Auth Redesign Batch B1. Flipped from true to false — flagged as an
+  // existing inconsistency in 01-authentication-flow.md §12. Unlike Farmer
+  // (which has existing seeded/demo records with full data, so its default
+  // stays true and registerUser explicitly overrides to false only for
+  // fresh light registrations — see Farmer.profileComplete's own comment),
+  // no DeliveryPartner record exists anywhere in this codebase yet:
+  // Delivery Partner registration has no frontend entry point at all today.
+  // There's nothing "already complete" that a true default would be
+  // protecting, so false is simply the correct default here — any
+  // DeliveryPartner created without an explicit profileComplete (via the
+  // light-registration path, or any future creation path that forgets to
+  // set it) now correctly starts as incomplete instead of silently looking
+  // done.
+  // Auth Redesign Batch B4: same derived-flag treatment as Farmer.profileComplete
+  // — deliveryService's per-section update functions recompute this from the
+  // two flags below rather than a route setting it directly.
+  profileComplete: { type: Boolean, default: false },
+  // Auth Redesign Batch B4 — per-section completion (F8's vehicle/license and
+  // bank sections, each independently saveable/skippable).
+  vehicleDetailsComplete: { type: Boolean, default: false },
+  bankAccountComplete: { type: Boolean, default: false },
   averageRating: { type: Number, default: 0 },
   // Delivery Portal Batch 3. Paired with averageRating to support an
   // incremental running average (newAvg = (oldAvg*oldCount + rating) /
