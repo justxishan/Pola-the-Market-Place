@@ -1,3 +1,4 @@
+*.env
 *.xml
 .repomixignore
 *.md
